@@ -1,7 +1,7 @@
 (function(){'use strict';
 const page=$('journeyPage'),arena=$('journeyArena'),nodes=$('journeyNodes');
-let active=false,selected=1,isFighting=false,showedReward='';
-const BATTLE_URL='battle.html?v=60';
+let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
+const BATTLE_URL='battle.html?v=63';
 const RETURN_KEY='starseed.journey.returnStage';
 const points=[[51,70.8],[46,67.8],[42,64.8],[55,62.6],[64,59.9],[57,57.2],[43,55.1],[30,52.6],[24,49.9],[37,47.8],[54,45.5],[65,42.3],[59,38.7],[43,36.1],[37,33.5],[49,31.3],[64,28.6],[55,25.2],[38,22.1],[53,18.8]];
 const L={
@@ -22,12 +22,33 @@ function refreshStats(){if(!active)return;$('journeyResources').textContent=T('l
  $('jIdle').textContent=data.idleSince?T('idleStop'):T('idleStart');$('jIdleLabel').textContent=(data.idleSince?J('idleOn'):J('idleOff'))+' · '+T('idleRate');
  $('jBattleStatus').textContent=showedReward||(isFighting?J('fighting'):J('battle'));arena.classList.toggle('fighting',isFighting);arena.classList.toggle('idleLoop',!isFighting&&!!data.idleSince);page.dataset.stage=String(selected);page.dataset.cleared=String(data.stageCleared)
 }
-// Open the original complete public battle prototype; do not fabricate victory
-// or grant local rewards before a real cross-site result system exists.
-function fight(){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();if(isFighting||selected>Math.min(20,data.stageCleared+1))return;save();try{sessionStorage.setItem(RETURN_KEY,String(selected))}catch{} window.location.assign(BATTLE_URL)}
+// Keep the real battle in its same-origin frame so the challenge click can
+// start the already-preloaded soundtrack in the existing, activated document.
+function fight(){
+ window.RootIdlePreview?.stop();window.Mage25?.stopPreview();
+ if(isFighting||selected>Math.min(20,data.stageCleared+1))return;
+ save();try{sessionStorage.setItem(RETURN_KEY,String(selected))}catch{}
+ isFighting=true;
+ window.GameMusic?.enterBattle();
+ battleFrame=document.createElement('iframe');battleFrame.id='challengeFrame';
+ battleFrame.title=J('challenge');battleFrame.allow='autoplay';battleFrame.src=BATTLE_URL;
+ battleFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#33432c';
+ document.getElementById('app').inert=true;
+ document.body.append(battleFrame);
+ try{history.pushState({mengbeastBattle:true},'','#challenge')}catch{}
+ battleFrame.focus();
+}
+function returnFromBattle(){
+ if(!battleFrame)return;
+ window.GameMusic?.leaveBattle();
+ // Reload the city from the battle's authoritative saved results; never
+ // overwrite rewards with the suspended city state.
+ location.replace('./index.html?v=63#journey');
+}
+window.addEventListener('popstate',()=>{if(battleFrame)returnFromBattle()});
 function restoreJourney(){try{data=C.normalize(JSON.parse(localStorage.getItem('mengbeast-city-v2-state')||'null'));header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=Math.min(20,data.stageCleared+1,n);render()}
 window.addEventListener('pageshow',restoreJourney);
 $('jAlly1').onclick=()=>{window.Mage25?.stopPreview();window.RootIdlePreview?.play($('jAlly1'),'right',true)};$('jAlly2').onclick=()=>{window.RootIdlePreview?.stop();window.Mage25?.playPreview($('jAlly2'),'icon',true)};$('journeyBack').onclick=leave;$('jChallenge').onclick=fight;$('jIdle').onclick=()=>{if(data.idleSince)C.stopIdle(data);else C.startIdle(data);save();header();refreshStats()};
 window.Mage25?.ready.then(ok=>{if(ok&&!$('jAlly2').dataset.playing){const src=window.Mage25.staticIcon();if(src)$('jAlly2').src=src}});
-window.Journey={open,close:leave,isOpen:()=>active,refreshStats,languageChanged:render};
+window.Journey={open,close:leave,isOpen:()=>active,isFighting:()=>isFighting,returnFromBattle,refreshStats,languageChanged:render};
 })();
