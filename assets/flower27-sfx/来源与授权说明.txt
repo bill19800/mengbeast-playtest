@@ -1,0 +1,11 @@
+27号花绒兽音效。所有源文件为 CC0 非音乐音效。
+flower-rustle.mp3: Joseph SARDIN, Miscanthus sinensis #3. 原始叶片声，裁剪、滤波、淡入淡出。
+https://bigsoundbank.com/miscanthus-sinensis-3-s1813.html
+fruit-hit.mp3: Joseph SARDIN, Gore (grapefruit) #2，实际葡萄柚水果拟音，截取短果实破裂片段、滤波与淡化。
+https://bigsoundbank.com/gore-pamplemousse-2-s2588.html
+fruit-throw.mp3: Joseph SARDIN, Whoosh #5. 已授权本项目素材复用。
+https://bigsoundbank.com/whoosh-5-s1797.html
+pollen.mp3: Joseph SARDIN, Chimes Butterfly #4. 轻柔单次音效，已授权项目素材复用。
+https://bigsoundbank.com/chimes-butterfly-4-s2090.html
+flower-grow.mp3: IENBA, Plant Growing. CC0，已授权项目素材复用。
+https://freesound.org/people/IENBA/sounds/648958/

@@ -1,0 +1,2 @@
+Root warrior stick/ground impact audio: "Sticks in dirt 2.wav" by worthahep88 (Aug 9, 2015), CC0 1.0. Source: https://freesound.org/people/worthahep88/sounds/319214/
+The four short game sounds are excerpts from this publicly provided recording, trimmed, level-adjusted and filtered (slam also lower playback pitch). No music or other sounds added or modified.

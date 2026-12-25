@@ -1,0 +1,51 @@
+/* 呆萌大陆 · 核心数值设计模型 V1。独立于实战；尚未启用资源门槛。 */
+(function(g){'use strict';
+const attrs=[
+ {id:'str',name:['力量','Strength','力','힘'],icon:'⚒',desc:['物理伤害、近战攻击','Physical damage and melee attacks','物理ダメージ・近接攻撃','물리 피해·근접 공격']},
+ {id:'agi',name:['敏捷','Agility','敏捷','민첩'],icon:'➶',desc:['移动速度、普通攻击间隔、闪避','Movement, basic attack interval, evasion','移動速度・通常攻撃間隔・回避','이동 속도·기본 공격 간격·회피']},
+ {id:'def',name:['防御','Defense','防御','방어'],icon:'◈',desc:['物理伤害减免','Physical damage reduction','物理ダメージ軽減','물리 피해 감소']},
+ {id:'spi',name:['精神','Spirit','精神','정신'],icon:'✧',desc:['法术威力、治疗强度、精神上限','Magic, healing, spirit capacity','魔法・回復・精神上限','마법·치유·정신 최대치']},
+ {id:'vit',name:['体质','Vitality','体質','체력'],icon:'♥',desc:['生命值上限','Maximum health','最大HP','최대 체력']},
+ {id:'wil',name:['意志','Will','意志','의지'],icon:'✦',desc:['法术减伤、抗控制、精神恢复','Magic resistance, CC resistance, spirit recovery','魔法耐性・妨害耐性・精神回復','마법 저항·제어 저항·정신 회복']}
+];
+const qualities=[
+ {id:0,name:['普通','Common','普通','일반'],fixed:80,free:20,egg:0,col:'#65734b'},
+ {id:1,name:['优秀','Fine','優秀','우수'],fixed:88,free:22,egg:0,col:'#428e85'},
+ {id:2,name:['精英','Elite','精鋭','정예'],fixed:96,free:24,egg:1,col:'#7866a3'},
+ {id:3,name:['传说','Legendary','伝説','전설'],fixed:104,free:26,egg:2,col:'#c39742'}
+];
+const roles=[
+ {id:25,name:['卷叶法师','Curlleaf Mage','巻葉の魔法使い','말린잎 마법사'],role:['法师','Mage','魔法使い','마법사'],points:[5,12,7,32,12,12],recommend:[0,1,1,12,3,3],hp0:65,energy:'spirit',primary:'spi',skills:[['种子弹击','Seed Flick','種飛ばし','씨앗 튕기기',0,0],['藤蔓缠绕','Vine Bind','蔓の拘束','덩굴 속박',18,7],['种子爆裂','Seed Burst','種子爆裂','씨앗 폭발',22,8.5],['古木降临','Ancient Grove','古木降臨','고목 강림',58,16]],idea:['群伤、控制，怕贴身','Area damage and control; vulnerable up close','範囲攻撃・制御、近接に弱い','광역 피해·제어, 근접에 약함']},
+ {id:26,name:['树根战士','Root Warrior','根っこ戦士','뿌리 전사'],role:['战士','Warrior','戦士','전사'],points:[30,15,12,4,15,4],recommend:[10,4,2,0,3,1],hp0:120,energy:'rage',primary:'str',skills:[['巨木连击','Timber Combo','巨木連撃','거목 연타',0,0],['树根突进','Root Rush','根の突進','뿌리 돌진',14,8],['横扫落叶','Leaf Sweep','落葉薙ぎ','낙엽 휩쓸기',18,6],['巨木震地','Timber Quake','巨木震地','거목 지진',58,13]],idea:['前排冲锋、近战爆发','Frontline charge and melee burst','前線突進・近接火力','전열 돌진·근접 폭발']},
+ {id:27,name:['花绒兽','Fluffbloom','花もふ獣','꽃솜 짐승'],role:['治疗','Healer','治療','치유'],points:[4,10,8,28,14,16],recommend:[0,1,1,9,4,5],hp0:60,energy:'spirit',primary:'spi',skills:[['花粉轻击','Fruit Toss','果実投げ','열매 던지기',0,0],['花绒治疗','Bloom Heal','花の回復','꽃솜 치유',10,1.23],['强化花绒治疗','Greater Bloom','強化花回復','강화 꽃솜 치유',36,6]],idea:['治疗队友，普攻投掷果实','Single-target recovery; fruit basic attack','仲間を回復、果実で通常攻撃','아군 치유·열매 기본 공격']},
+ {id:28,name:['千叶兽','Thousandleaf','千葉獣','천엽수'],role:['念力师','Telekinetic','念力使い','염력사'],points:[4,24,5,32,7,8],recommend:[0,5,0,12,2,1],hp0:54,energy:'spirit',primary:'spi',skills:[['飞叶轻击','Flying Leaf','飛葉攻撃','잎 공격',0,0],['落叶突袭','Leaf Dive','落葉急襲','낙엽 급습',18,5.6],['折叶护身','Folded Leaf Guard','折葉防御','접은 잎 방어',16,8],['叶手压顶','Leaf Palm Slam','葉の掌撃','잎 손바닥 강타',55,11.2]],idea:['高敏高精神，本体脆弱，叶手敌我不分','Fast, fragile, high spirit; palm has friendly fire','俊敏・脆弱・高精神。掌撃は味方も巻き込む','기민·취약·높은 정신, 손바닥 강타는 아군도 피해']},
+ {id:29,name:['树皮守护者','Bark Guardian','樹皮の守護者','나무껍질 수호자'],role:['肉盾','Tank','盾役','탱커'],points:[14,6,27,3,24,6],recommend:[0,0,10,0,8,2],hp0:125,energy:'rage',primary:'def',skills:[['树皮撞击','Bark Bash','樹皮体当たり','나무껍질 강타',0,0],['护林之丝','Forest Silk','守林の糸','숲 수호 실',25,12],['缩身成盾','Bark Bulwark','樹皮の盾','나무껍질 방패',18,8.5],['滚木冲锋','Rolling Log','丸太突進','통나무 돌진',16,7.5]],idea:['吸引攻击、护住后排、承担伤害','Taunt, protect allies, absorb damage','挑発・後衛保護・ダメージ肩代わり','도발·후열 보호·피해 흡수']},
+ {id:30,name:['花叶守护灵','Petal Guardian','花葉の守護霊','꽃잎 수호령'],role:['辅助','Support','補助','지원'],points:[4,10,12,23,15,16],recommend:[0,1,3,7,3,6],hp0:45,energy:'spirit',primary:'wil',skills:[['花粉攻击','Pollen Orb','花粉攻撃','꽃가루 공격',0,0],['金叶庇护','Golden Leaf Guard','金葉の加護','황금 잎 보호',14,8],['净露花粉','Cleansing Dew','清露花粉','정화 이슬',22,10],['花叶同心','Petal Communion','花葉同心','꽃잎의 마음',52,18]],idea:['护盾、净化、持续治疗','Shield, cleanse, heal over time','盾・浄化・継続回復','보호막·정화·지속 치유']}
+];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function apportion(weights,total){
+ const sum=weights.reduce((a,b)=>a+b,0);const exact=weights.map(w=>w*total/sum),out=exact.map(Math.floor);let left=total-out.reduce((a,b)=>a+b,0);const order=exact.map((v,i)=>[i,v-out[i],weights[i]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0]-b[0]);for(let i=0;i<left;i++)out[order[i][0]]++;return out
+}
+function fixedAllocation(role,total){
+ const out=role.points.slice(),sum=out.reduce((a,b)=>a+b,0);
+ for(let t=sum+1;t<=total;t++){let best=0;
+  for(let i=1;i<out.length;i++){const diff=role.points[i]*t/sum-out[i],prev=role.points[best]*t/sum-out[best];if(diff>prev+1e-9||(Math.abs(diff-prev)<1e-9&&role.points[i]>role.points[best]))best=i;}
+  out[best]++;
+ }return out;
+}
+function budget(quality,level){const q=qualities[quality],L=clamp(Math.floor(level)||1,1,50);return {fixed:q.fixed+3*(L-1),free:q.free+2*(L-1),total:q.fixed+q.free+5*(L-1),level:L}}
+function effective(x,budget){const a=.35*budget,b=.15*budget;return Math.min(x,a)+.70*Math.min(Math.max(0,x-a),b)+.35*Math.max(0,x-a-b)}
+function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
+ const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
+ if(used>bd.free)throw new RangeError('points exceed budget');
+ const raw=fix.map((v,i)=>v+alloc[i]),eff=raw.map(x=>effective(x,bd.total)),[str,agi,def,spi,vit,wil]=eff,L=bd.level;
+ return {...bd,fix,raw,alloc,eff,used,remaining:bd.free-used,hp:Math.round(role.hp0+4*vit+1.6*(L-1)),
+ patk:+(9+.44*str+.30*(L-1)).toFixed(1),matk:+(8+.47*spi+.30*(L-1)).toFixed(1),heal:+(8+.43*spi+.26*(L-1)).toFixed(1),
+ pdr:Math.min(.60,def/(def+65+1.2*(L-1))),mdr:Math.min(.55,wil/(wil+90+1.3*(L-1))),
+ cc:Math.min(.45,wil/(wil+110+1.5*(L-1))),evade:Math.min(.14,.025+.0015*agi),
+ movement:clamp(1+(agi-12)/(100+2*L),.88,1.25),attackSpeed:1/Math.max(.80,1-.0028*agi),
+ spirit:Math.round(75+.8*spi+.25*wil),regen:+(4+.035*wil).toFixed(2),
+ resourceMax:role.energy==='rage'?100:Math.round(75+.8*spi+.25*wil),resourceStart:role.energy==='rage'?20:Math.round(.7*(75+.8*spi+.25*wil))}
+}
+const api={attrs,qualities,roles,apportion,fixedAllocation,budget,effective,derive};if(typeof module!=='undefined')module.exports=api;else g.StatsLab=api;
+})(globalThis);

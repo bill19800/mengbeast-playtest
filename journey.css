@@ -1,0 +1,35 @@
+#journeyPage{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;overflow:hidden;background:#cfc7af;color:#463c30}
+#journeyHead{z-index:2;position:absolute;top:calc(7px + env(safe-area-inset-top,0px));left:7px;right:7px;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;pointer-events:none;}
+#journeyHead>div{background:#33453de8;color:#fff1d4;padding:7px 11px;border:1px solid #b5a079;border-radius:9px;text-align:center;min-width:100px;box-shadow:0 2px 6px #463e3155}
+#journeyTitle{color:#fff2d4;font-size:19px;margin:0}#journeyChapter{display:block;color:#d4cfab;font-size:12px;line-height:1.2;margin-top:2px}
+.journalButton{pointer-events:auto;background:#33453ded;color:#fff1cf;border-radius:8px;border:1px solid #c6a77c;padding:9px;font-weight:750;font-size:14px}
+#journeyResources{background:#33453de0;color:#f8e1b8;border:1px solid #c6a77c;border-radius:8px;font-size:12px;font-weight:800;padding:9px 7px;white-space:nowrap}
+#journeyMap{flex:1;min-height:0;position:relative;overflow:hidden}
+#journeyLand{position:absolute;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#journeyPath,#journeyNodes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#journeyPath{z-index:1}#routeLine{stroke:#645c3e;stroke-width:.64;opacity:.48;vector-effect:non-scaling-stroke}
+#journeyNodes{z-index:2}
+.stageNode{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);border:1.5px solid #695c45;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;background:#c5bea3;color:#6f6657;font-weight:800;font-size:12px;padding:0;box-shadow:0 1px 2px #514d3b55}
+.stageNode.boss{width:36px;height:36px;border:2px solid #a07b59;background:#c8a985;color:#64533d;border-radius:10px;transform:translate(-50%,-50%) rotate(8deg)}
+.stageNode.boss span{transform:rotate(-8deg);display:block}.stageNode.passed{background:#68875a;color:#fff5d3;border-color:#4c6845}.stageNode.current{background:#f2cd79;color:#684c2c;border:2px solid #b78a42;box-shadow:0 0 0 3px #ffec9b65,0 2px 6px #6a553a8a}.stageNode.selected{outline:3px solid #f9e5a6;outline-offset:2px}.stageNode:disabled{cursor:default;opacity:.81}
+#journeyStageLabel{position:absolute;top:14%;right:8px;z-index:2;max-width:45%;background:#44513fe8;color:#fff0d0;border:1px solid #b6a077;border-radius:7px;padding:6px 9px;font-size:13px;font-weight:700;pointer-events:none}
+#journeyArena{position:absolute;bottom:2%;left:2%;right:2%;height:24%;z-index:3;pointer-events:none}
+.jCreature{position:absolute;bottom:12%;width:19%;height:73%;object-fit:contain;filter:drop-shadow(0 4px 2px #3f36284f);transform-origin:50% 85%;animation:jBreathe 3s ease-in-out infinite}
+.a1{left:19%;bottom:10%;z-index:3}.a2{left:4%;bottom:25%;z-index:2;animation-delay:-.5s}.a3{left:7%;bottom:0%;z-index:4;animation-delay:-1.3s}
+.e1{right:14%;bottom:9%;z-index:3;transform:scaleX(-1);animation:jEnemyIdle 3.4s ease-in-out infinite}.e2{right:0%;bottom:23%;z-index:2;transform:scaleX(-1);animation:jEnemyIdle 2.9s ease-in-out infinite}
+#journeyArena.fighting .a1{animation:jStrike 1.1s ease both infinite}.fighting .a2{animation:jCast .75s ease-in-out infinite}.fighting .e1{animation:jHit .6s ease-in-out infinite}.fighting .e2{animation:jHit .8s .3s ease-in-out infinite}.fighting #jImpact{opacity:1;animation:jSpark .73s ease-out infinite}
+#jImpact{position:absolute;left:57%;bottom:43%;width:25px;height:25px;opacity:0;z-index:4;background:radial-gradient(circle,#fff1b6 0 10%,#f2c076 12% 32%,#f2b14a00 70%);border-radius:50%;pointer-events:none}
+#jBattleStatus{position:absolute;bottom:-1%;left:50%;transform:translateX(-50%);font-size:12px;color:#fff4d5;background:#33483ed5;padding:4px 8px;border-radius:12px;white-space:nowrap}
+@keyframes jBreathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.025)}}@keyframes jEnemyIdle{0%,100%{transform:scaleX(-1) scaleY(1)}50%{transform:scaleX(-1) scaleY(1.025)}}@keyframes jStrike{0%,100%{transform:translateX(0)}42%{transform:translateX(95%) rotate(4deg)}60%{transform:translateX(55%)}}@keyframes jCast{0%,100%{transform:translateX(0)}45%{transform:translateX(6%) scale(1.06)}}@keyframes jHit{0%,100%{transform:scaleX(-1)}44%{transform:translateX(12%) scaleX(-1) scaleY(.92)}}@keyframes jSpark{0%,100%{transform:scale(.2);opacity:0}40%{transform:scale(1.4);opacity:1}}
+#journeyControls{z-index:4;box-shadow:0 -3px 12px #4a3d2b75;border-top:2px solid #a58b64;background:#f1e2c6;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));flex:none}
+#journeyProgress{display:flex;justify-content:space-between;gap:6px;font-weight:800;font-size:13px;color:#536243}
+#journeyControls .progress{margin:6px 0 8px}#journeyActions{display:grid;grid-template-columns:1fr 1.25fr;gap:8px}
+#journeyActions .action{min-height:43px}#jIdleLabel{font-size:12px;text-align:center;color:#7a684f;margin:5px 0 0;line-height:1.2}
+@media(max-width:370px){.stageNode{width:22px;height:22px;font-size:11px}.stageNode.boss{width:30px;height:30px}#journeyHead>div{padding:6px 7px}#journeyResources{font-size:11px;padding:7px 5px}}
+@media(prefers-reduced-motion:reduce){.jCreature{animation:none}}
+#journeyArena.idleLoop .a1{animation:jStrike 4.5s ease both infinite}.idleLoop .a2{animation:jCast 3.7s ease-in-out infinite}.idleLoop .e1{animation:jHit 4.2s ease-in-out infinite}.idleLoop .e2{animation:jEnemyIdle 3.4s ease-in-out infinite}.idleLoop #jImpact{opacity:1;animation:jSpark 4.5s ease-out infinite}
+
+/* #26 is a static presentation figure until explicitly tapped. */
+#journeyArena #jAlly1{animation:none!important;pointer-events:auto;cursor:pointer}
+
+#journeyArena #jAlly2{animation:none!important;pointer-events:auto;cursor:pointer}
