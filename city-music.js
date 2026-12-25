@@ -10,6 +10,6 @@ document.addEventListener('pointerdown',unlock,{capture:true,passive:true});docu
 b.addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('city-music-enabled',enabled?'1':'0')}catch(e){}if(enabled){play()}else a.pause();paint()});
 function playChallenge(){if(!battle||!inBattle||!enabled||document.hidden)return; if(!battle.paused)return;const promise=battle.play();if(promise)promise.catch(()=>{});}
 if(battle){battle.volume=.84;battle.loop=true;battle.preload='auto';battle.addEventListener('playing',()=>{document.body.dataset.challengeMusic='playing'});battle.addEventListener('pause',()=>{document.body.dataset.challengeMusic='paused'});}
-window.GameMusic={enterBattle(){inBattle=true;a.pause();if(battle){try{battle.currentTime=0}catch{}playChallenge()}},retryBattle:playChallenge,leaveBattle(){inBattle=false;battle?.pause();}};
+window.GameMusic={enterBattle(){inBattle=true;a.pause();if(battle){try{battle.currentTime=0}catch{}playChallenge()}},retryBattle:playChallenge,leaveBattle(){inBattle=false;battle?.pause();play();}};
 lang.addEventListener('change',paint);a.addEventListener('playing',paint);a.addEventListener('pause',paint);document.addEventListener('visibilitychange',()=>{if(document.hidden){a.pause();battle?.pause()}else if(inBattle)playChallenge();else if(enabled)play()});
 })();

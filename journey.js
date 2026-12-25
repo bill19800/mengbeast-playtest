@@ -1,7 +1,7 @@
 (function(){'use strict';
 const page=$('journeyPage'),arena=$('journeyArena'),nodes=$('journeyNodes');
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=65';
+const BATTLE_URL='battle.html?v=66';
 const RETURN_KEY='starseed.journey.returnStage';
 const points=[[51,70.8],[46,67.8],[42,64.8],[55,62.6],[64,59.9],[57,57.2],[43,55.1],[30,52.6],[24,49.9],[37,47.8],[54,45.5],[65,42.3],[59,38.7],[43,36.1],[37,33.5],[49,31.3],[64,28.6],[55,25.2],[38,22.1],[53,18.8]];
 const L={
@@ -11,7 +11,7 @@ ja:{back:'‹ 街',title:'放浪',chapter:'巻葉の谷 · 第1章',stage:'ス�
 ko:{back:'‹ 도시',title:'방랑',chapter:'잎사귀 계곡 · 제1장',stage:'스테이지',boss:'수호자',challenge:'도전',cleared:'완료',locked:'잠김',current:'현재',allDone:'챕터 완료',idle:'자동 탐험',idleOn:'자동 탐험 중',idleOff:'자동 탐험 꺼짐',battle:'전투 미리보기',fighting:'전투 중…',victory:'승리',xp:'경험치',bonus:'수호 보상',reward:'보상',replay:'재도전'}
 };
 const J=k=>L[lang]?.[k]||L.en[k],stageLabel=n=>lang==='zh'?J('stage')+n+'关':J('stage')+' '+n;
-function open(){active=true;selected=Math.min(20,data.stageCleared+1);page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus()}
+function open(){window.BattlePacks?.warm();active=true;selected=Math.min(20,data.stageCleared+1);page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus()}
 function leave(){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
 function drawNodes(){const current=Math.min(20,data.stageCleared+1);$('routeLine').setAttribute('points',points.map(p=>p.join(',')).join(' '));
  nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=n<=data.stageCleared,avail=n<=current,boss=n%5===0,b=document.createElement('button');b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;b.disabled=!avail||isFighting;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));b.innerHTML='<span>'+ (cleared?'✓':n)+'</span>';b.onclick=()=>{selected=n;showedReward='';render()};return b}));
@@ -33,17 +33,21 @@ function fight(){
  battleFrame=document.createElement('iframe');battleFrame.id='challengeFrame';
  battleFrame.title=J('challenge');battleFrame.allow='autoplay';battleFrame.src=BATTLE_URL;
  battleFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#33432c';
- document.getElementById('app').inert=true;
+ document.getElementById('app').inert=true;document.getElementById('app').style.visibility='hidden';
  document.body.append(battleFrame);
  try{history.pushState({mengbeastBattle:true},'','#challenge')}catch{}
  battleFrame.focus();
 }
 function returnFromBattle(){
  if(!battleFrame)return;
+ // The battle writes rewards into the shared local save. Restore that state
+ // in the existing city instead of downloading and decoding the entire city again.
  window.GameMusic?.leaveBattle();
- // Reload the city from the battle's authoritative saved results; never
- // overwrite rewards with the suspended city state.
- location.replace('./index.html?v=65#journey');
+ battleFrame.remove();battleFrame=null;isFighting=false;
+ const app=document.getElementById('app');app.inert=false;app.style.visibility='';
+ try{history.replaceState(null,'','#journey')}catch{}
+ restoreJourney();
+
 }
 window.addEventListener('popstate',()=>{if(battleFrame)returnFromBattle()});
 function restoreJourney(){try{data=C.normalize(JSON.parse(localStorage.getItem('mengbeast-city-v2-state')||'null'));header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=Math.min(20,data.stageCleared+1,n);render()}
