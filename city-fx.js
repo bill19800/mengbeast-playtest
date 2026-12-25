@@ -124,8 +124,56 @@ function warpRect(o,t){if(!art.complete||!art.naturalWidth)return;const cut=o.w*
 function sway(t,n){lanterns.forEach((l,i)=>{if(i!==5)patch(l,t,i+4,n)});/* L69 independent animated sprout */warpRect(eggLantern,t)}
 // Additional individual leaves blowing across the walkways, not constant confetti.
 function breezy(t,n){for(let i=0;i<5;i++){const q=((t*.068+i*.217)%1);if(q<.15||q>.78)continue;const x=(225+i*242+q*175)%W,y=174+i*145+Math.sin(q*5+i)*18+q*52;g.save();g.translate(x,y);g.rotate(q*3+Math.sin(t+i)*.4);g.globalAlpha=.8*Math.sin((q-.15)/.63*pi);g.beginPath();g.moveTo(-4,0);g.bezierCurveTo(-2,-5,5,-5,9,0);g.bezierCurveTo(5,3,1,4,-4,0);g.fillStyle=n>.4?'#9baa75':'#b6bc6d';g.fill();g.strokeStyle='#7e8353';g.lineWidth=.6;g.stroke();g.restore()}}
-const lights=[[131,479,15,26,45],[167,484,15,23,38],[640,425,18,24,43],[885,472,21,22,50],[914,473,15,21,40],[458,477,10,12,24],[521,382,8,10,18],[907,581,13,21,38],[1080,617,13,22,42],[1154,233,24,17,53],[1068,300,16,23,40],[1332,291,13,16,35],[1091,884,22,20,43],[1175,916,17,14,38],[1280,883,24,25,47],[319,834,14,20,43],[116,846,18,21,40],[582,1000,18,24,40]];
+const lights=[[131,479,15,26,45],[167,484,15,23,38],[640,425,18,24,43],[885,472,21,22,50],[914,473,15,21,40],[907,581,13,21,38],[1080,617,13,22,42],[1154,233,24,17,53],[1068,300,16,23,40],[1332,291,13,16,35],[1096,869,12,13,34],[319,834,14,20,43],[116,846,18,21,40],[582,1000,18,24,40]];
 function glowWindows(t,n){if(n<.01)return;for(let i=0;i<lights.length;i++){const [x,y,rx,ry,r]=lights[i],f=.93+.07*Math.sin(t*.9+i*1.11);halo(x,y,r,n*.22*f);if(art.complete&&art.naturalWidth){g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*pi);g.clip();g.globalAlpha=n*.62*f;g.drawImage(art,0,0,W,H);g.restore()}halo(x,y,Math.max(rx,ry)*1.05,n*.12*f)}}
+
+
+// Night light is attached to the actual crystal facets of the starstone shop, not the counter.
+const crystalFacets=[
+ {p:[[1030,883],[1042,873],[1055,884],[1055,904],[1044,914],[1031,903]],x:1043,y:893,c:'255,151,190',r:32},
+ {p:[[1016,891],[1028,896],[1034,908],[1029,915],[1016,911],[1012,901]],x:1024,y:904,c:'255,160,195',r:21},
+ {p:[[1056,898],[1067,889],[1074,897],[1066,910],[1057,916],[1049,912]],x:1062,y:905,c:'255,173,203',r:22},
+ {p:[[1033,908],[1040,901],[1048,905],[1053,914],[1044,919],[1033,916]],x:1043,y:912,c:'255,191,211',r:16},
+ {p:[[1148,849],[1171,832],[1189,851],[1182,877],[1168,891],[1150,879]],x:1168,y:861,c:'255,148,179',r:45},
+ {p:[[1127,857],[1142,862],[1154,879],[1150,892],[1138,895],[1123,876],[1116,866]],x:1137,y:875,c:'255,148,180',r:29},
+ {p:[[1192,868],[1207,871],[1208,882],[1194,894],[1178,897],[1172,887]],x:1194,y:883,c:'255,207,163',r:30},
+ {p:[[1152,889],[1163,885],[1174,891],[1171,898],[1153,900],[1147,895]],x:1160,y:893,c:'255,224,165',r:20},
+ {p:[[1288,859],[1300,847],[1313,857],[1314,874],[1302,894],[1293,884],[1287,869]],x:1300,y:870,c:'255,206,103',r:42},
+ {p:[[1276,862],[1287,869],[1296,888],[1290,896],[1277,889],[1273,878]],x:1284,y:880,c:'255,210,122',r:27},
+ {p:[[1321,860],[1328,868],[1325,882],[1315,895],[1308,894],[1311,877]],x:1320,y:880,c:'255,215,122',r:27},
+ {p:[[1290,892],[1296,881],[1304,881],[1312,892],[1307,899],[1294,899]],x:1301,y:891,c:'255,223,143',r:22}
+];
+function glowCrystals(t,n){
+ if(n<.015)return;
+ for(let i=0;i<crystalFacets.length;i++){const c=crystalFacets[i],f=.91+.09*Math.sin(t*.78+i*.41);
+  halo(c.x,c.y,c.r,n*.24*f,c.c);
+  g.save();poly(c.p);g.clip();
+  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.88*f;g.drawImage(art,0,0,W,H);g.globalAlpha=1}
+  const gr=g.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r*.76);gr.addColorStop(0,'rgba('+c.c+','+(n*.28*f)+')');gr.addColorStop(1,'rgba('+c.c+',0)');g.fillStyle=gr;g.fillRect(c.x-c.r,c.y-c.r,c.r*2,c.r*2);g.restore();
+ }
+ canvas.dataset.crystalLights=String(crystalFacets.length);
+}
+// All ten visible hanging fixtures; the light source is the lantern body, not its hanger.
+const lanternBodies=[
+ {x:596,y:213,rx:15,ry:16,r:43,move:0},{x:803,y:205,rx:14,ry:15,r:42,move:1},
+ {x:1027,y:265,rx:15,ry:18,r:45,move:2},{x:1304,y:270,rx:15,ry:17,r:45,move:3},
+ {x:829,y:452,rx:14,ry:17,r:43,move:4},{x:413,y:836,rx:19,ry:20,r:53,egg:true},
+ {x:458,y:477,rx:12,ry:14,r:35},{x:581,y:478,rx:8,ry:12,r:29},
+ {x:839,y:583,rx:14,ry:11,r:36},{x:969,y:583,rx:14,ry:11,r:36}
+];
+function glowAllLanterns(t,n){
+ if(n<.015)return;
+ for(let i=0;i<lanternBodies.length;i++){const l=lanternBodies[i],f=.91+.09*Math.sin(t*1.05+i*.63);let dx=0,dy=0;
+  if(l.egg)dx=shapeWind(eggLantern,t,.51);
+  else if(Number.isInteger(l.move)){const a=lanterns[l.move],rot=Math.sin(t*1.2+l.move*.85)*a.amp,vx=l.x-a.x,vy=l.y-a.y;dx=vx*Math.cos(rot)-vy*Math.sin(rot)-vx;dy=vx*Math.sin(rot)+vy*Math.cos(rot)-vy}
+  const x=l.x+dx,y=l.y+dy;
+  halo(x,y,l.r,n*.40*f,'255,169,77');halo(x,y+8,l.r*.82,n*.15*f,'255,195,102');
+  g.save();g.beginPath();g.ellipse(x,y,l.rx,l.ry,0,0,2*pi);g.clip();
+  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.93*f;g.drawImage(art,dx,dy,W,H);g.globalAlpha=1}
+  const gr=g.createRadialGradient(x,y,0,x,y,Math.max(l.rx,l.ry));gr.addColorStop(0,'rgba(255,225,149,'+(n*.47*f)+')');gr.addColorStop(.65,'rgba(255,181,94,'+(n*.22*f)+')');gr.addColorStop(1,'rgba(255,152,66,0)');g.fillStyle=gr;g.fillRect(x-l.rx,y-l.ry,2*l.rx,2*l.ry);g.restore()
+ }
+ canvas.dataset.lanternLights=String(lanternBodies.length);
+}
 
 // Original "sproutwing" birds: round five-tribe-style face, little leaf crest,
 // tiny feet, flapping short wings; settled birds fold their wings on the roof.
@@ -178,6 +226,6 @@ function fireworks(t,n){if(n<.07)return;const period=16;const group=Math.floor(t
  }
 }
 function frame(now){requestAnimationFrame(frame);if(document.hidden||window.Journey?.isFighting())return;if(now-last<(reduce.matches?66:33))return;const dt=last?Math.min((now-last)/1000,.12):.04;last=now;const target=world.classList.contains('night')?1:0;if(target&&!prevTarget)nightStart=(now-start)/1000;prevTarget=target;smoothNight=reduce.matches?target:lerp(smoothNight,target,1-Math.exp(-dt*5));let t=Math.max(0,(now-start)/1000);
- g=ambientCtx;g.clearRect(0,0,W,H);paintWater(t);sway(t,0);breezy(t,0);birds(t,smoothNight);g=lightCtx;g.clearRect(0,0,W,H);glowWindows(t,smoothNight);if(smoothNight>.03)for(let i=0;i<lanterns.length;i++){const l=lanterns[i];halo(l.x+Math.sin(t*1.2+i)*2,l.y+27,24,smoothNight*.22,'255,155,77')}flies(t,smoothNight);fireworks(Math.max(0,t-nightStart),smoothNight);if(++tick%12===0){canvas.dataset.frame=String(tick);ambient.dataset.waterPhase=(t%10).toFixed(2);ambient.dataset.eggLeafOffset=shapeWind(eggSprout,t,.35).toFixed(2);ambient.dataset.eggLanternOffset=shapeWind(eggLantern,t,.68).toFixed(2);canvas.dataset.fireflyCount=smoothNight>.5?String(fireflies.length):"0";ambient.dataset.birdCount=String(drawnBirds);ambient.dataset.lilyPosition=lilyDebug.join(";");ambient.dataset.fishCount=String(fishDebug);ambient.dataset.waterOffset=(t*79%128).toFixed(1);ambient.dataset.waterMaskReady=String(maskReady);}
+ g=ambientCtx;g.clearRect(0,0,W,H);paintWater(t);sway(t,0);breezy(t,0);birds(t,smoothNight);g=lightCtx;g.clearRect(0,0,W,H);glowWindows(t,smoothNight);glowCrystals(t,smoothNight);glowAllLanterns(t,smoothNight);if(smoothNight<.015){canvas.dataset.crystalLights="0";canvas.dataset.lanternLights="0";}flies(t,smoothNight);fireworks(Math.max(0,t-nightStart),smoothNight);if(++tick%12===0){canvas.dataset.frame=String(tick);ambient.dataset.waterPhase=(t%10).toFixed(2);ambient.dataset.eggLeafOffset=shapeWind(eggSprout,t,.35).toFixed(2);ambient.dataset.eggLanternOffset=shapeWind(eggLantern,t,.68).toFixed(2);canvas.dataset.fireflyCount=smoothNight>.5?String(fireflies.length):"0";ambient.dataset.birdCount=String(drawnBirds);ambient.dataset.lilyPosition=lilyDebug.join(";");ambient.dataset.fishCount=String(fishDebug);ambient.dataset.waterOffset=(t*79%128).toFixed(1);ambient.dataset.waterMaskReady=String(maskReady);}
 }requestAnimationFrame(frame);
 })();

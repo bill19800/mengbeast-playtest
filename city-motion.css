@@ -51,3 +51,143 @@
 #equipmentShopDialog .equipmentShopPortrait small{color:#92765b}
 @media(prefers-reduced-motion:reduce){#equipmentClerk img{animation:none}}
 
+
+/* L71: real weapon shop and shared inventory viewer. Map stall/clerk stay unchanged. */
+#equipmentShopDialog.weapon-shop{width:min(94vw,480px);max-width:none;max-height:90dvh;margin:auto;padding:0;color:#605338;background:linear-gradient(#fbf1d9,#f4e5c5);border:1.5px solid #b79b60;border-radius:15px;text-align:left;overflow:auto;box-shadow:0 13px 36px #293529a5;box-sizing:border-box;font:600 14px system-ui;overscroll-behavior:contain}
+#equipmentShopDialog .weapon-head{display:flex;align-items:center;gap:9px;padding:10px 12px 6px;background:linear-gradient(130deg,#efe0c0,#f9ebcf);border-bottom:1px solid #d0b886}
+#equipmentShopDialog .weapon-shop-clerk{width:57px;height:57px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 2px 2px #8b69334a)}
+#equipmentShopDialog .weapon-heading{min-width:0;flex:1}
+#equipmentShopDialog .weapon-heading h2{font-size:21px;line-height:1.2;margin:0;color:#766044}
+#equipmentShopDialog .weapon-heading p{font-size:11px;line-height:1.25;color:#8a7457;margin:3px 0 0}
+#equipmentShopDialog.inventory-mode .weapon-head{background:linear-gradient(135deg,#ece7be,#f7ead0);padding:14px 12px}
+#equipmentShopDialog.inventory-mode .weapon-shop-clerk,#equipmentShopDialog.inventory-mode #weaponClerk{display:none}
+#equipmentShopDialog #weaponShopX{padding:0;border:1px solid #c0a874;background:#f2e5c4;color:#78623c;border-radius:8px;min-width:34px;height:34px;font-size:23px;line-height:1;flex-shrink:0}
+#equipmentShopDialog .weapon-statbar{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap;background:#f7edcf;padding:8px 12px;border-bottom:1px solid #dcc8a0;color:#7e653c;font-size:12px}
+#equipmentShopDialog #weaponBalance{font-size:14px;color:#91713c;white-space:nowrap}
+#weaponInventoryCount{color:#66734b;font-size:11px;font-variant-numeric:tabular-nums}
+#equipmentShopDialog .weapon-notice{font-size:11px;color:#8a7654;line-height:1.35;padding:7px 12px 3px;margin:0;text-align:left}
+#weaponListMode{padding:5px 11px 0}
+#weaponTribeFilter{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 7px}
+#equipmentShopDialog .weapon-filter button,#equipmentShopDialog .weapon-views button,#equipmentShopDialog #weaponOwnedFilter{padding:6px 8px;font-size:11px;line-height:1.15;min-height:29px;border:1px solid #b9aa7c;border-radius:6px;color:#695b3b;background:#f4ead1;font-weight:800;white-space:nowrap}
+#equipmentShopDialog .weapon-filter button[aria-pressed=true],#equipmentShopDialog .weapon-views button[aria-pressed=true],#equipmentShopDialog #weaponOwnedFilter[aria-pressed=true]{background:#dbe3b5;border-color:#899a64;color:#526840}
+.weapon-list-label{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px;color:#6e6c46;margin-bottom:6px}
+#weaponGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:44dvh;overflow-y:auto;overscroll-behavior:contain;padding:1px 2px 2px}
+#equipmentShopDialog .weapon-tile{min-width:0;width:100%;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;padding:5px 5px 6px;border-radius:9px;border:1px solid #c4b58c;color:#66553a;background:linear-gradient(155deg,#fcf4db,#eedeb9);box-shadow:0 2px 4px #b7a07136}
+#equipmentShopDialog .weapon-tile:hover,#equipmentShopDialog .weapon-tile:focus-visible{border-color:#85925e;background:#eaf0cf}
+#equipmentShopDialog .weapon-tile[data-tribe=forest]{background:linear-gradient(140deg,#f1efd3,#f8ecd1)}
+#equipmentShopDialog .weapon-tile[data-tribe=water]{background:linear-gradient(140deg,#e8f2e8,#f9eddb)}
+#equipmentShopDialog .weapon-tile[data-tribe=fire]{background:linear-gradient(140deg,#f5dfc5,#fff0d1)}
+#equipmentShopDialog .weapon-tile[data-tribe=sky]{background:linear-gradient(140deg,#e8ebf3,#faefda)}
+#equipmentShopDialog .weapon-tile[data-tribe=fantasy]{background:linear-gradient(140deg,#f3e3eb,#f9ebcf)}
+#equipmentShopDialog .weapon-tile img{height:clamp(62px,12dvh,98px);width:100%;max-width:118px;object-fit:contain;filter:drop-shadow(0 2px 2px #6653364d)}
+#equipmentShopDialog .weapon-tile strong{font-size:13px;line-height:1.14;max-width:100%;overflow-wrap:anywhere;color:#6a582f}
+#equipmentShopDialog .weapon-tile small{color:#8c7d5f;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.weapon-tile-foot{display:flex;justify-content:space-between;align-items:center;gap:3px;width:100%;border-top:1px solid #ceb99085;padding:4px 1px 0;font-size:10px;color:#75804c;line-height:1.1}
+.weapon-tile-foot b{color:#8c6935;font-size:11px;white-space:nowrap}
+#equipmentShopDialog .weapon-art-missing{min-height:100px}
+#equipmentShopDialog #weaponEmpty{font-size:12px;line-height:1.45;color:#8b7655;padding:12px 7px;text-align:center;background:#f7ead3;border:1px dashed #c3aa76;border-radius:8px}
+#weaponDetail{padding:4px 12px 2px;text-align:center}
+#equipmentShopDialog #weaponDetailBack{display:block;padding:5px 8px;min-height:28px;background:#f5e8cb;color:#796440;border:1px solid #c4b383;font-size:12px;font-weight:700;margin:0 0 6px}
+.weapon-detail-art{position:relative;overflow:hidden;display:grid;place-items:center;min-height:135px;max-height:26dvh;height:180px;background:radial-gradient(ellipse at 50% 65%,#e3dfb2,#f6ecce 55%,#f9edd0);border:1px solid #cdbb8a;border-radius:11px}
+#weaponDetailImage{position:absolute;inset:0;height:100%;max-height:none;width:100%;max-width:none;padding:8px;object-fit:contain;filter:drop-shadow(0 4px 3px #6655364c)}
+#weaponDetailTitle{font-size:18px;color:#785d3c;margin:9px 0 2px}
+#equipmentShopDialog #weaponDetailMeta{font-size:11px;color:#8e7957;line-height:1.2;margin:0 0 8px}
+.weapon-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.weapon-purchase{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 1px 1px;font-size:13px;color:#68774c}
+#equipmentShopDialog #weaponBuy{padding:10px 12px;flex-shrink:0;min-width:100px;background:#687f50;border:1px solid #536943;color:#fff1cd}
+#equipmentShopDialog #weaponBuy:disabled{opacity:.5;cursor:not-allowed}
+#weaponShopMessage{min-height:21px;text-align:center;font-size:11px;font-weight:800;color:#547344;padding:4px 12px 1px}
+#equipmentShopDialog #weaponShopClose{display:block;width:calc(100% - 24px);margin:4px 12px 11px;background:#d8c49b;color:#6b5737;border:1px solid #baa375;min-height:37px;padding:7px 10px;font-size:13px}
+#equipmentShopDialog [hidden]{display:none!important}
+@media(max-width:365px){#equipmentShopDialog .weapon-filter button,#equipmentShopDialog .weapon-views button,#equipmentShopDialog #weaponOwnedFilter{padding:5px 6px;font-size:10px}.weapon-tile-foot{font-size:9px}.weapon-tile-foot b{font-size:10px}#equipmentShopDialog.weapon-shop{max-height:92dvh}}
+
+/* Complete backpack: real wallet and six typed inventory tabs. Merchant mode remains separate. */
+#equipmentShopDialog.inventory-mode .weapon-statbar{display:none}
+#bagWallet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px 10px;background:#f7edcf;border-bottom:1px solid #d7c496;}
+.bag-wallet-cell{display:flex;flex-direction:column;min-width:0;gap:3px;border:1px solid #c7b180;border-radius:7px;padding:6px 7px;background:linear-gradient(140deg,#f6e6ac,#fcf2d8);color:#866a3e}
+.bag-wallet-cell.point{background:linear-gradient(140deg,#e2e9bd,#f9efd5);border-color:#acb380;color:#637848}
+.bag-wallet-cell.special{background:linear-gradient(140deg,#eadbf0,#f9edd4);border-color:#c1a8c7;color:#886297}
+.bag-wallet-cell span{font-weight:800;font-size:11px;line-height:1.15;overflow-wrap:anywhere}
+.bag-wallet-cell b{font-size:clamp(13px,4vw,19px);font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#bagCategoryBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px 10px 3px}
+#equipmentShopDialog #bagCategoryBar button{min-height:34px;padding:5px 4px;display:flex;align-items:center;justify-content:flex-start;gap:4px;border:1px solid #c4b486;border-radius:7px;background:#f5e9cb;color:#786440;font-size:11px;line-height:1.15;font-weight:800;text-align:left}
+#equipmentShopDialog #bagCategoryBar button[aria-pressed=true]{background:linear-gradient(130deg,#dbe5b2,#f0ebca);border-color:#8d9c64;color:#546a42}
+.bag-tab-icon{font-size:14px;color:#a1804b;flex-shrink:0}
+#bagCategoryBar button span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+#bagCategoryBar button small{color:#697b48;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bagOtherMode{padding:7px 12px 2px}
+#bagOtherLabel{font-size:12px;color:#6e6c46;margin:0 0 6px}
+#bagItems,#bagIncubatingList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#bagItems{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain}
+.bag-item{display:flex;align-items:center;gap:6px;min-height:60px;min-width:0;padding:6px;border:1px solid #c6b38a;border-radius:8px;background:linear-gradient(140deg,#fcf2d9,#ebdfbf);color:#74613b}
+.bag-item-art{width:38px;height:43px;flex-shrink:0;display:grid;place-items:center;font-size:28px;color:#b69b65}
+.bag-item-art img{max-width:100%;max-height:100%;object-fit:contain}
+.bag-item>div{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.bag-item strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.bag-item small{font-size:10px;line-height:1.2;color:#8e7b57}
+.bag-item-quantity{color:#687b49;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:42%;text-align:right}
+.bag-gem-icon{color:var(--gem-color);font-size:31px;text-shadow:0 2px 1px #8c744746,0 -1px #ffffffb0;filter:drop-shadow(0 2px 2px #6f563746)}
+#equipmentShopDialog #bagOtherEmpty,#equipmentShopDialog #bagIncubationEmpty{font-size:12px;line-height:1.4;text-align:center;margin:5px 0;padding:11px 8px;border:1px dashed #c2af81;border-radius:8px;background:#f9eed5;color:#8a7552}
+#bagIncubation{border-top:1px solid #d3bf95;margin-top:11px;padding-top:8px}
+#bagIncubationTitle{font-size:12px;color:#8a7552;margin:0 0 6px}
+#bagIncubatingList .bag-item{background:#ece7c9}
+#equipmentShopDialog.inventory-mode #weaponGrid{max-height:37dvh}
+@media(max-width:365px){#bagItems,#bagIncubatingList{grid-template-columns:1fr}.bag-wallet-cell{padding:5px 4px}.bag-wallet-cell span{font-size:10px}#equipmentShopDialog #bagCategoryBar button{font-size:10px;padding:4px 3px;gap:3px}}
+
+/* Weapon quality is the card color across every tribe and in detail. */
+#equipmentShopDialog .weapon-tile[data-grade=common]{border-color:#a8bb83;background:linear-gradient(145deg,#e3efd0,#f1f5dc);color:#526d42}
+#equipmentShopDialog .weapon-tile[data-grade=elite]{border-color:#b6a0d0;background:linear-gradient(145deg,#e6d9f5,#f2e9f8);color:#77518c}
+#equipmentShopDialog .weapon-tile[data-grade=legendary]{border-color:#d3b66b;background:linear-gradient(145deg,#ffedb7,#fff5d7);color:#9b7536;box-shadow:inset 0 0 12px #ffe2a36e,0 1px 4px #c9a96348}
+#equipmentShopDialog .weapon-tile[data-grade=common] strong{color:#557046}
+#equipmentShopDialog .weapon-tile[data-grade=elite] strong{color:#76558e}
+#equipmentShopDialog .weapon-tile[data-grade=legendary] strong{color:#936c32}
+#equipmentShopDialog .weapon-tile[data-grade]:hover,#equipmentShopDialog .weapon-tile[data-grade]:focus-visible{outline:2px solid #8c9a66;outline-offset:-3px;filter:brightness(1.035)}
+#weaponDetail[data-grade=common] .weapon-detail-art{border-color:#a8bb83;background:radial-gradient(ellipse at 50% 64%,#d9e8b7,#edf3d5 70%,#f3f5e4)}
+#weaponDetail[data-grade=elite] .weapon-detail-art{border-color:#b6a0d0;background:radial-gradient(ellipse at 50% 64%,#d9c5ee,#e9dff6 70%,#f4eaf7)}
+#weaponDetail[data-grade=legendary] .weapon-detail-art{border-color:#d3b66b;background:radial-gradient(ellipse at 50% 64%,#f9df91,#ffeaba 70%,#fff4d6);box-shadow:inset 0 0 15px #ffe39e6e,0 1px 4px #c9a96348}
+#weaponDetail[data-grade=common] #weaponDetailTitle{color:#597847}
+#weaponDetail[data-grade=elite] #weaponDetailTitle{color:#785695}
+#weaponDetail[data-grade=legendary] #weaponDetailTitle{color:#947032}
+
+/* Drag the weapon artwork itself; four pre-rendered views, with touch and keyboard support. */
+.weapon-detail-art{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior-x:contain}
+.weapon-detail-art.is-dragging{cursor:grabbing}
+.weapon-detail-art:focus-visible{outline:2px solid #8c9a66;outline-offset:2px}
+.weapon-detail-art img{pointer-events:none;-webkit-user-drag:none}
+
+/* Smoke arrows guide horizontal four-view rotation; they do not intercept drags. */
+.weapon-detail-art::before,.weapon-detail-art::after{content:"";position:absolute;z-index:3;top:50%;width:clamp(32px,10vw,46px);height:48px;pointer-events:none;transform:translateY(-50%);background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2072%2076%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22mist%22%20x%3D%22-40%25%22%20y%3D%22-40%25%22%20width%3D%22180%25%22%20height%3D%22180%25%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.065%20.085%22%20numOctaves%3D%223%22%20seed%3D%227%22%20result%3D%22n%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22n%22%20scale%3D%225%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%2F%3E%3CfeGaussianBlur%20stdDeviation%3D%22.75%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20filter%3D%22url(%23mist)%22%3E%3Cpath%20d%3D%22M7%2036%20Q22%2029%2036%2032%20L29%2022%20Q26%2017%2032%2014%20Q36%2012%2041%2017%20L62%2035%20Q66%2038%2061%2043%20L40%2062%20Q34%2066%2030%2061%20Q27%2057%2032%2052%20L39%2045%20Q19%2046%207%2040%20Q3%2038%207%2036Z%22%20fill%3D%22%23fffaf0%22%20fill-opacity%3D%22.84%22%2F%3E%3Cpath%20d%3D%22M23%2028%20Q9%2026%205%2032%20M19%2047%20Q11%2050%204%2044%20M40%2013%20Q45%209%2050%2014%22%20stroke%3D%22%23fdf6e7%22%20stroke-opacity%3D%22.7%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M19%2038%20Q36%2034%2047%2038%20M35%2023%20Q45%2030%2054%2038%20Q45%2045%2035%2054%22%20fill%3D%22none%22%20stroke%3D%22%23fffdf4%22%20stroke-opacity%3D%22.94%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #65654d85);animation:weaponMistHint 2.6s ease-in-out infinite}
+.weapon-detail-art::before{left:8px;scale:-1 1}
+.weapon-detail-art::after{right:8px;animation-delay:.3s}
+.weapon-detail-art.is-dragging::before,.weapon-detail-art.is-dragging::after{opacity:.42;animation:none}
+@keyframes weaponMistHint{0%,100%{opacity:.62;translate:1px 0}50%{opacity:1;translate:-2px 0}}
+@media(prefers-reduced-motion:reduce){.weapon-detail-art::before,.weapon-detail-art::after{animation:none;opacity:.9}}
+
+/* Guardian Pavilion: collectible companions, lazy animation only in the detail panel. */
+#spiritShopDialog{width:min(94vw,460px);max-width:min(94vw,460px);max-height:91dvh;padding:11px;box-sizing:border-box;overflow:auto}
+#spiritShopDialog [hidden]{display:none!important}
+.guardian-head{display:flex;gap:8px;align-items:center;text-align:left;margin-bottom:7px}
+.guardian-head>img{width:57px;height:57px;object-fit:contain}
+.guardian-head>div{flex:1;min-width:0}
+#spiritShopDialog .guardian-head h2{font-size:19px;margin:0 0 3px}
+#spiritShopText{font-size:11px;margin:0;line-height:1.4;color:#897450}
+#spiritShopDialog #guardianCloseX{padding:5px 10px;font-size:17px}
+#guardianWallet{padding:7px;background:#efe0ae;color:#8a713b;border:1px solid #cbb27d;border-radius:8px;text-align:left;font-weight:900}
+#guardianGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0;max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+#spiritShopDialog .guardian-tile{min-width:0;display:flex;flex-direction:column;align-items:center;padding:5px 5px 7px;background:linear-gradient(145deg,#e8eed2,#f9efd3);border:1px solid #a9b382;color:#665c40;border-radius:9px;gap:2px}
+#spiritShopDialog .guardian-tile[data-tribe=water]{background:linear-gradient(145deg,#d9eded,#f1f2db);border-color:#94b9b0}
+#spiritShopDialog .guardian-tile[data-tribe=fire]{background:linear-gradient(145deg,#f6dfc5,#f9efd5);border-color:#cfa47e}
+#spiritShopDialog .guardian-tile[data-tribe=sky]{background:linear-gradient(145deg,#e1e3f2,#f6eddc);border-color:#b6aac8}
+#spiritShopDialog .guardian-tile[data-tribe=fantasy]{background:linear-gradient(145deg,#eedff0,#f6eddc);border-color:#c8afd1}
+.guardian-tile img{width:100%;height:89px;object-fit:contain}
+.guardian-tile strong{font-size:13px;line-height:1.15;overflow-wrap:anywhere}.guardian-tile small{font-size:11px;font-weight:600;color:#85734e}.guardian-tile b{font-size:12px;color:#9a7839}
+#guardianDetail{margin:8px 0 3px;text-align:left}#spiritShopDialog #guardianBack{margin-bottom:5px;padding:5px 10px;color:#786845;background:#ead9b5;border-color:#c9ae79}
+#guardianArt{height:min(31dvh,230px);display:grid;place-items:center;background:radial-gradient(ellipse at 50% 65%,#d6e1ba,#f6eed8);border:1px solid #a8bb83;border-radius:10px;cursor:grab;touch-action:pan-y;user-select:none}
+#guardianArt.is-dragging{cursor:grabbing}#guardianArt:focus-visible{outline:2px solid #8c9a66;outline-offset:2px}
+#guardianArtImage{width:100%;height:100%;max-height:min(31dvh,230px);object-fit:contain;pointer-events:none}
+#guardianName{text-align:center;font-size:18px;margin:5px 0;color:#706344}#guardianTribe{text-align:center;color:#8c7850;font-size:12px}
+#guardianActions{display:flex;align-items:center;gap:7px;justify-content:space-between;margin:8px 0}#guardianActions b{font-size:11px;color:#657b4f}
+#spiritShopDialog #guardianActions button{padding:8px 11px;font-size:12px}#spiritShopDialog button:disabled{opacity:.5;cursor:not-allowed}
+#guardianMessage{font-size:12px;min-height:16px;color:#587447}
+#spiritShopDialog #spiritShopClose{width:100%;margin-top:3px;padding:8px}
+#bagItems .bag-item[data-guardian]{cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}

@@ -239,3 +239,106 @@
 
 /* L68 all map function plates use invisible, accessible building hotspots. */
 #places .building-hotspot{transform:none;min-height:0;min-width:0;padding:0;background:transparent!important;color:transparent;border:0;box-shadow:none;text-shadow:none;border-radius:0;cursor:pointer;touch-action:pan-x}#places .building-hotspot::before,#places .building-hotspot::after{display:none}#places .building-hotspot:focus-visible{background:#fff4c022!important;outline:2px solid #f8e9a5;outline-offset:-2px}#realmStones{z-index:5}
+
+/* L70: always-visible luminous outlines on the five city navigation entries. */
+#bottom .nav{isolation:isolate}
+#bottom .nav::before,#bottom .nav.nav-pulse::before{
+ content:"";position:absolute;z-index:0;pointer-events:none;
+ width:min(100%,calc(clamp(54px,16vw,76px) + 6px));height:auto;aspect-ratio:1;
+ left:50%;top:calc(3px + clamp(54px,16vw,76px)/2);
+ transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;
+ border:1.5px solid #fff1b7d9;
+ background:radial-gradient(circle,transparent 0 58%,#fff3c322 70%,#ffdda04a 92%,#fff4cf5c 100%);
+ box-shadow:0 0 2px 1px #82652a7d,0 0 8px 1px #ffd87880,inset 0 0 5px #fff3c468;
+ opacity:1;animation:none;transition:box-shadow .16s ease,border-color .16s ease;
+}
+#bottom .nav img,#bottom .nav span{position:relative;z-index:1}
+#bottom .nav:hover::before,#bottom .nav:focus-visible::before{
+ border-color:#fff9db;box-shadow:0 0 3px 1px #916f30,0 0 12px 2px #ffe09ddb,inset 0 0 7px #fff7ca9e;
+}
+#bottom .nav.nav-pulse::before{animation:cityNavRingTap .30s ease-out both}
+@keyframes cityNavRingTap{0%{transform:translate(-50%,-50%) scale(.94);box-shadow:0 0 10px 2px #fff2a8}45%{transform:translate(-50%,-50%) scale(1.04);box-shadow:0 0 14px 3px #ffe392ee}100%{transform:translate(-50%,-50%);box-shadow:0 0 2px 1px #82652a7d,0 0 8px 1px #ffd87880,inset 0 0 5px #fff3c468}}
+@media(prefers-reduced-motion:reduce){#bottom .nav.nav-pulse::before{animation:none}}
+/* L70: warm golden rim on the crystal orb, without tinting its glass or pet. */
+#profileButton.brand::before{
+ content:"";position:absolute;inset:0;border-radius:50%;box-sizing:border-box;z-index:4;
+ pointer-events:none;border:1.5px solid #fff1b7d9;background:none;
+ box-shadow:0 0 2px 1px #82652a7d,0 0 8px 1px #ffd87880,inset 0 0 3px #fff3c430;
+ transition:box-shadow .16s ease,border-color .16s ease;
+}
+#profileButton.brand:hover::before,#profileButton.brand:focus-visible::before,#profileButton.brand:active::before{
+ border-color:#fff9db;box-shadow:0 0 3px 1px #916f30,0 0 12px 2px #ffe09ddb,inset 0 0 5px #fff7ca68;
+}
+
+/* L70: transparent crystal globes around the existing five navigation artworks. */
+#bottom .nav::before,#bottom .nav.nav-pulse::before{
+ background:radial-gradient(circle at 29% 20%,#f9ffff82 0%,#d8fff24f 25%,#8bd7cc20 52%,#326d7a5c 89%,#d9fff0bb 100%);
+ box-shadow:inset 0 0 4px #d6fff4b0,0 0 2px 1px #82652a7d,0 0 8px 1px #ffd87880;
+}
+#bottom .nav img{scale:.87}
+#bottom .nav::after{
+ content:"";position:absolute;left:50%;top:calc(3px + clamp(54px,16vw,76px)/2);
+ transform:translate(-50%,-50%);width:min(100%,calc(clamp(54px,16vw,76px) + 6px));height:auto;aspect-ratio:1;
+ box-sizing:border-box;border-radius:50%;z-index:2;pointer-events:none;
+ background:radial-gradient(ellipse at 27% 18%,#ffffffb5 0%,#e8ffff65 12%,transparent 29%),
+ radial-gradient(circle,transparent 64%,#defcff30 84%,#e7ffff9c 96%,#4375805c 100%);
+ box-shadow:inset 0 -2px 3px #376b764d,inset 1px 1px 2px #fff8ed91;
+}
+#bottom .nav span{z-index:3}
+
+/* Six matching crystal navigation buttons, evenly sized and spaced. */
+#bottom:has([data-nav=bag]){grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;left:6px;right:6px;--navBall:clamp(42px,14vw,68px)}
+#bottom:has([data-nav=bag]) .nav{font-size:clamp(9px,2.75vw,12px)}
+#bottom:has([data-nav=bag]) .nav img{width:var(--navBall);height:var(--navBall);max-width:100%}
+#bottom:has([data-nav=bag]) .nav::before,#bottom:has([data-nav=bag]) .nav.nav-pulse::before,#bottom:has([data-nav=bag]) .nav::after{width:min(100%,calc(var(--navBall) + 6px));top:calc(3px + var(--navBall)/2)}
+/* Independent divine/demon codex filters. Smoke sits behind the labels and never receives pointer input. */
+.codexFilters .special-tribe-tab{position:relative;isolation:isolate;overflow:visible;min-height:36px;min-width:68px;border-radius:8px;border:1.5px solid;padding:7px 12px;margin:2px 1px}
+.codexFilters .special-tribe-tab b{position:relative;z-index:2;pointer-events:none}
+.codexFilters .special-divine{background:radial-gradient(ellipse at 50% 40%,#fffef1,#fcf7dd 70%,#e5d5a0);box-shadow:0 0 7px 1px #fffdfa,0 0 12px #f3dea9;border-color:#e2cb8d;color:#8f7344;text-shadow:0 1px 1px #fffdf0}
+.codexFilters .special-demon{background:radial-gradient(ellipse at 50% 40%,#50405b,#29202f 75%,#18131d);box-shadow:0 0 5px #33213a,0 0 10px #4e36576b;border-color:#766181;color:#f0e3ff;text-shadow:0 1px 2px #1f1428}
+.codexFilters .special-divine[aria-pressed=true]{outline:2px solid #b9944b;outline-offset:1px}
+.codexFilters .special-demon[aria-pressed=true]{outline:2px solid #9981ad;outline-offset:1px}
+.tribe-smoke{position:absolute;inset:-5px -3px;z-index:0;pointer-events:none;overflow:hidden;border-radius:14px}
+.tribe-smoke i{position:absolute;width:45%;height:30%;border-radius:50%;filter:blur(4px);opacity:.75;background:radial-gradient(ellipse at 50% 50%,var(--smoke-color) 0%,transparent 73%);animation:tribe-smoke-float 4.4s ease-in-out infinite;will-change:transform,opacity}
+.special-divine{--smoke-color:#fffdf5}.special-demon{--smoke-color:#100d15}
+.tribe-smoke i:nth-child(1){left:0;top:-1px;animation-delay:-.7s}.tribe-smoke i:nth-child(2){right:0;bottom:0;animation-delay:-2.2s}.tribe-smoke i:nth-child(3){left:23%;top:0;animation-delay:-3.4s;width:50%;height:24%}
+@keyframes tribe-smoke-float{0%,100%{transform:translate(-12%,0) scale(.85,1);opacity:.35}45%{transform:translate(24%,55%) scale(1.2,1.5);opacity:.9}75%{transform:translate(50%,-15%) scale(1.08,.9);opacity:.5}}
+.specialTribeSection{margin:10px 0}.specialTribeSection>.ordinaryHeading{border-bottom:1px solid #cdbd94;padding-bottom:4px}
+.specialTribeRoster{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.specialCreatureCard{border:1px solid #c6b176;background:radial-gradient(ellipse at 50% 60%,#fff8d9,#eee1b6);border-radius:9px;padding:6px;min-width:0;display:flex;flex-direction:column;align-items:center;color:#71603c;box-shadow:0 1px 4px #d3bd8560}
+.special-demon .specialCreatureCard{background:radial-gradient(ellipse at 50% 60%,#74627c,#332a40);border-color:#836f94;color:#f0e3ff}
+.specialCreatureCard img{width:100%;aspect-ratio:1;object-fit:contain;filter:none;opacity:1}.specialCreatureCard b{font-size:14px;line-height:1.3;text-align:center;word-break:break-word}.specialCreatureCard small{font-size:10px;font-weight:600;color:#89754a;text-align:center}
+.special-demon .specialCreatureCard small{color:#e0caed}.specialCreatureCard:focus-visible{outline:2px solid #ad9259;outline-offset:1px}
+.specialSpeciesPreview{padding:13px;width:min(90vw,400px);max-width:94vw;max-height:86dvh;box-sizing:border-box;border:2px solid #c8b47d;border-radius:13px;background:#f6edcf;color:#71603c;text-align:center}.specialSpeciesPreview::backdrop{background:#26382d91}
+.specialSpeciesPreview.special-demon{background:#44384f;color:#f2e1ff;border-color:#9b84ab}.specialSpeciesPreview h3{font-size:20px;margin:3px 0 8px}.specialSpeciesPreview p{margin:9px 0;font-size:12px}
+.specialPreviewArt{height:min(50dvh,330px);display:grid;place-items:center;touch-action:pan-y;cursor:grab;user-select:none;background:radial-gradient(ellipse,#fffae1,#e8d6a8);border-radius:10px}
+.special-demon .specialPreviewArt{background:radial-gradient(ellipse,#8b758f,#493c59)}.specialPreviewArt img{width:100%;height:100%;max-height:min(50dvh,330px);object-fit:contain;pointer-events:none}.specialSpeciesPreview .action{width:100%}
+@media(prefers-reduced-motion:reduce){.tribe-smoke i{animation:none!important;will-change:auto;opacity:.6}}
+
+.codexFilters .sacred-tribe-tab{background:linear-gradient(135deg,#fbf1d2,#d1c2da);border-color:#b29f8b;color:#766386;font-weight:850}
+.codexFilters .sacred-tribe-tab[aria-pressed=true]{background:linear-gradient(135deg,#aa9772,#776684);color:#fff6e7;border-color:#907d9b}
+.specialBranchTabs{padding:3px 2px 5px;justify-content:center;gap:14px}
+.specialBranchTabs .special-tribe-tab{min-width:115px}
+
+.sacredEventCard,.sacredEggRow{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px;padding:9px;margin:7px 0;border:1px solid #b7a4b5;border-radius:10px;background:linear-gradient(135deg,#fff5d5,#ede0ee 85%);color:#776044}
+.sacredEventCard h3{margin:0 0 4px;font-size:16px;color:#776384}.sacredEventCard p,.sacredEggRow p{font-size:12px;line-height:1.4;margin:4px 0}
+.sacredEventCard b,.sacredEggRow b{font-size:13px;color:#766184}.sacredEggRow small{display:block;margin:3px 0;font-size:11px;color:#847051}
+.sacredEventEgg{height:86px;display:grid;place-items:center;background:radial-gradient(ellipse,#fffdf2,#f1dcaa80,transparent 74%)}
+.sacredEventEgg img{width:74px;height:74px;object-fit:contain;filter:drop-shadow(0 0 7px #f3cd97) drop-shadow(0 0 5px #ab92c2)}
+.sacredLoginBar{height:9px;border:1px solid #caacb6;border-radius:8px;background:#e7d4db;overflow:hidden;margin:5px 0}.sacredLoginBar i{display:block;height:100%;background:linear-gradient(90deg,#c9b267,#ac91c0);border-radius:8px}
+.sacredEventCard .action,.sacredEggRow .action{display:block;width:100%;margin:5px 0 0;font-size:12px;min-height:34px;padding:7px;background:#8c7395;border-color:#a58aac;color:#fff7df}
+.sacredEventCard .action:disabled,.sacredEggRow .action:disabled{opacity:.55}
+.sacredEggReveal{text-align:center;padding:13px;background:radial-gradient(ellipse at 50% 35%,#f9e2a7,#f3e8d3,#cdb9da);border:1px solid #c9ad80;border-radius:10px}.sacredRevealArt{width:min(75vw,250px);margin:6px auto;animation:sacred-reveal .75s ease-out both}
+@keyframes sacred-reveal{from{transform:scale(.65);opacity:.1;filter:brightness(1.75)}to{transform:scale(1);opacity:1;filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.sacredRevealArt{animation:none}}
+.roster .card.q-sacred{background:linear-gradient(145deg,#fff8df,#e5d5eb);border-color:#b29bbb}.roster .card.q-sacred .qualityBadge{color:#775e8c;background:#efe2ef}
+.eggArt.egg-sacred{filter:drop-shadow(0 0 4px #c4a4da)}
+
+.specialCreatureCard picture{display:block;width:100%}
+@media(prefers-reduced-motion:reduce){.profileLarge[data-id="107"] .portrait,.appearanceCard[data-appearance="107"] .portrait{background-image:url(assets/special-tribes/107/front.png?v=79-netherflame)!important}}
+#profileButton canvas.orbCreature[hidden]{display:none!important}
+
+@media(prefers-reduced-motion:reduce){
+.profileLarge[data-id="105"] .portrait,.appearanceCard[data-appearance="105"] .portrait{background-image:url(assets/special-tribes/105/front.png?v=82-sacred-idle)!important}
+.profileLarge[data-id="106"] .portrait,.appearanceCard[data-appearance="106"] .portrait{background-image:url(assets/special-tribes/106/front.png?v=82-sacred-idle)!important}
+}

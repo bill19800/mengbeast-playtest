@@ -1,4 +1,27 @@
-(function(g){'use strict';function play(canvas,src,labels,done,valid){const W=720,H=1280,TAU=Math.PI*2;canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');let beast=new Image(),ready=false,ended=false;beast.src=src;beast.onload=()=>ready=true;beast.onerror=()=>ready=false;
+(function(g){'use strict';
+const CRACK_AT=1.38,REVEAL_AT=3.34,paths={crack:'assets/legend-egg-crack.wav?v=80-legend-sfx',crystal:'assets/legend-egg-crystal.wav?v=80-legend-sfx'},levels={crack:.60,crystal:.62};
+let audioContext=null,audioLoading=null,audioBuffers={},audioEvents=[],activeSources=new Set();
+function isMuted(){try{return localStorage.getItem('city-music-enabled')==='0'||localStorage.getItem('city-sfx-enabled')==='0'}catch{return false}}
+function unlockSfx(){
+ if(isMuted()||document.hidden)return;
+ if(!audioContext){const AC=g.AudioContext||g.webkitAudioContext;if(!AC)return;try{audioContext=new AC()}catch{return}}
+ if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+ if(!audioLoading)audioLoading=Promise.all(Object.entries(paths).map(async([key,url])=>{try{const r=await fetch(url);if(r.ok)audioBuffers[key]=await audioContext.decodeAudioData(await r.arrayBuffer())}catch{}}));
+}
+function stopSfx(source){if(!source)return;try{source.stop()}catch{}}
+function stopAllSfx(){for(const source of activeSources)stopSfx(source)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllSfx()});
+document.addEventListener('click',e=>{if(e.target?.closest?.('#musicToggle')&&isMuted())stopAllSfx()});
+window.addEventListener('storage',e=>{if(['city-music-enabled','city-sfx-enabled'].includes(e.key)&&isMuted())stopAllSfx()});
+function cueSfx(key,elapsed){
+ if(document.hidden||isMuted()||!audioContext||audioContext.state!=='running'||!audioBuffers[key])return null;
+ // This short dry cue can never stack with a previous one.
+ stopAllSfx();const source=audioContext.createBufferSource(),gain=audioContext.createGain();source.buffer=audioBuffers[key];gain.gain.value=levels[key];source.connect(gain);gain.connect(audioContext.destination);activeSources.add(source);
+ source.onended=()=>{activeSources.delete(source);source.disconnect();gain.disconnect()};source.start();
+ audioEvents.push({key,elapsed,started:performance.now(),duration:source.buffer.duration});if(audioEvents.length>20)audioEvents.shift();return source;
+}
+function sfxSnapshot(){return {ready:Object.keys(audioBuffers).sort(),state:audioContext?.state||'unavailable',events:audioEvents.slice()}}
+function play(canvas,src,labels,done,valid){const W=720,H=1280,TAU=Math.PI*2;canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');let beast=new Image(),ready=false,ended=false;beast.src=src;beast.onload=()=>ready=true;beast.onerror=()=>ready=false;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));const ease=x=>{x=clamp(x);return x*x*(3-2*x)};const out=x=>1-Math.pow(1-clamp(x),3);
 function rand(seed){let a=Math.sin(seed*127.1+31.7)*43758.5453;return a-Math.floor(a)}
 function radial(x,y,r,stops){let g=ctx.createRadialGradient(x,y,0,x,y,r);for(let [a,b] of stops)g.addColorStop(a,b);return g}
@@ -48,5 +71,5 @@ let reveal=ease((k-.42)/.63),scale=.5+.7*out((k-.42)/.58)-.2*ease((k-1)/.4);if(r
 if(shock){ctx.fillStyle=radial(360,cy,650,[[0,'rgba(255,255,239,'+Math.min(.97,shock)+')'],[.28,'rgba(255,241,164,'+shock*.75+')'],[1,'rgba(255,196,38,0)']]);ctx.fillRect(0,0,W,H)}
 if(t<burst){for(let i=0;i<14;i++){let a=rand(i+19)*TAU+t*.29,r=180+rand(i+333)*80,x=360+Math.cos(a)*r,y=cy+Math.sin(a)*r;star(x,y,4+rand(i+62)*7,(.15+pre*.8)*Math.sin(t*2+i)**2)}}
 }
-let start=performance.now(),last=-1;function tick(now){if(!valid()||ended)return;const t=Math.min(6.8,(now-start)/1000);let f=Math.floor(t*30);if(f!==last){last=f;render(t)}if(t>=6.8){ended=true;done();return}requestAnimationFrame(tick)}requestAnimationFrame(tick);}
-g.LegendEggFX={play};})(window);
+const useSfx=labels.actual===true;if(useSfx)unlockSfx();let crackHandled=false,revealHandled=false,playingCue=null;let start=performance.now(),last=-1;function tick(now){if(!valid()||ended){if(playingCue)stopSfx(playingCue);return}const t=Math.min(6.8,(now-start)/1000);if(useSfx){if(!crackHandled&&t>=CRACK_AT){crackHandled=true;if(t<CRACK_AT+.3)playingCue=cueSfx('crack',t)}if(!revealHandled&&t>=REVEAL_AT){revealHandled=true;if(t<REVEAL_AT+.3)playingCue=cueSfx('crystal',t)}}let f=Math.floor(t*30);if(f!==last){last=f;render(t)}if(t>=6.8){ended=true;done();return}requestAnimationFrame(tick)}requestAnimationFrame(tick);}
+g.LegendEggFX={play,sfxSnapshot};})(window);

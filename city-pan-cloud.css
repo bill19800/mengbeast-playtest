@@ -1,0 +1,15 @@
+
+/* L70: smoke-formed side arrows sit above the scenery, not above dialogs. */
+.city-pan-cloud{position:absolute;top:48%;transform:translateY(-50%);z-index:3;width:clamp(43px,12vw,58px);height:72px;padding:0;border:0;background:transparent;box-shadow:none;touch-action:manipulation;cursor:pointer;display:grid;place-items:center}
+.city-pan-cloud.pan-left{left:0}.city-pan-cloud.pan-right{right:0}
+.city-pan-cloud svg{width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 3px #514d397a)}
+.city-pan-cloud.pan-left svg{transform:scaleX(-1)}
+.pan-cloud-shape{transform-origin:50% 50%;animation:cityMistBreathe 2.8s ease-in-out infinite}
+.pan-cloud-wisps{transform-origin:center;animation:cityMistTrail 2.8s ease-in-out infinite}
+.city-pan-cloud:hover svg,.city-pan-cloud:focus-visible svg{filter:drop-shadow(0 0 4px #fff6d9) drop-shadow(0 1px 3px #514d39)}
+.city-pan-cloud:focus-visible{outline:1px dashed #fff5d1;outline-offset:-3px;border-radius:12px}
+@keyframes cityMistBreathe{0%,100%{transform:translateX(-2px) scale(.97);opacity:.72}50%{transform:translateX(3px) scale(1.04);opacity:1}}
+@keyframes cityMistTrail{0%,100%{transform:translateX(1px);opacity:.52}55%{transform:translateX(-4px);opacity:.95}}
+@media(prefers-reduced-motion:reduce){.pan-cloud-shape,.pan-cloud-wisps{animation:none}}
+
+#hint{display:none!important}

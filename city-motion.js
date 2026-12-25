@@ -41,13 +41,85 @@ requestAnimationFrame(frame);
 // Hidden hotspot inside the true pavilion silhouette; no visible board or text.
 const shop=document.createElement('button');shop.type='button';shop.id='spiritShopHotspot';shop.className='spirit-shop-hotspot';rect(shop,[428,368,183,195]);shop.setAttribute('aria-label','守护灵阁');world.append(shop);
 const lang=()=>document.querySelector('#lang')?.value||localStorage.getItem('city-lang')||'zh';
-const words={zh:['守护灵阁','圣族店员正在照看小灵兽。守护灵出售与兑换规则将在下一阶段开放。','返回主城'],en:['Guardian Spirit Pavilion','The sacred shopkeeper is caring for the spirits. Purchase and exchange rules will open in a later update.','Back to city'],ja:['守護霊の館','聖族の店員が霊獣をお世話しています。販売・交換は今後解放します。','街へ戻る'],ko:['수호령 상점','성족 점원이 수호령을 돌보고 있습니다. 판매·교환은 추후 열립니다.','마을로 돌아가기']};
-const dlg=document.createElement('dialog');dlg.id='spiritShopDialog';dlg.innerHTML='<h2 id="spiritShopTitle"></h2><div class="spiritShopIllustration"><img src="'+asset+'dragon-day-rest.png?v=69" alt=""></div><p id="spiritShopText"></p><button id="spiritShopClose" type="button"></button>';document.body.append(dlg);document.getElementById('spiritShopClose').onclick=()=>dlg.close();
-function openShop(){const w=words[lang()]||words.zh;document.getElementById('spiritShopTitle').textContent=w[0];document.getElementById('spiritShopText').textContent=w[1];document.getElementById('spiritShopClose').textContent=w[2];if(!dlg.open)dlg.showModal()}
+const words={
+ zh:{title:'守护灵阁',notice:'圣族店员照看着这些小灵兽。守护灵为独立收藏，不参与战斗（测试金币价）。',close:'返回主城',back:'返回列表',owned:'已拥有',coins:'金币',buy:'领养',preview:'演示动作',idle:'待机动作',drag:'左右拖动或方向键查看四视图',poor:'金币不足',done:'守护灵已收入背包',types:{forest:'森林系',water:'水泽系',fire:'火岩系',sky:'天空系',fantasy:'奇幻系'},view:{front:'正面',back:'背面',left:'左侧',right:'右侧'}},
+ en:{title:'Guardian Spirit Pavilion',notice:'The sacred shopkeeper cares for these collectible companions. They do not enter battles. Trial coin prices.',close:'Back to city',back:'Back to list',owned:'Owned',coins:'Gold',buy:'Adopt',preview:'Show motion',idle:'Idle motion',drag:'Drag horizontally or use arrow keys to rotate',poor:'Not enough gold',done:'Guardian added to backpack',types:{forest:'Forest',water:'Water',fire:'Fire & Rock',sky:'Sky',fantasy:'Fantasy'},view:{front:'Front',back:'Back',left:'Left',right:'Right'}},
+ ja:{title:'守護霊の館',notice:'聖族の店員が小さな守護霊を世話しています。戦闘には参加しない収集用です。テスト価格。',close:'街へ戻る',back:'一覧へ',owned:'所有済み',coins:'ゴールド',buy:'迎える',preview:'動作を見る',idle:'待機動作',drag:'左右ドラッグまたは矢印キーで回転',poor:'ゴールド不足',done:'守護霊をバッグに追加しました',types:{forest:'森林',water:'水辺',fire:'火岩',sky:'天空',fantasy:'幻想'},view:{front:'正面',back:'背面',left:'左',right:'右'}},
+ ko:{title:'수호령 상점',notice:'성족 점원이 작은 수호령을 돌봅니다. 전투에 참가하지 않는 수집용 동료입니다. 시험 가격.',close:'마을로 돌아가기',back:'목록으로',owned:'보유 중',coins:'골드',buy:'입양',preview:'동작 보기',idle:'대기 동작',drag:'좌우 드래그 또는 방향키로 회전',poor:'골드 부족',done:'수호령을 가방에 넣었습니다',types:{forest:'숲',water:'물',fire:'불바위',sky:'하늘',fantasy:'환상'},view:{front:'정면',back:'후면',left:'왼쪽',right:'오른쪽'}}
+};
+const gw=()=>words[lang()]||words.zh,sd=()=>typeof data!=='undefined'?data:null,guardianGame=()=>g.CityState;
+const dlg=document.createElement('dialog');dlg.id='spiritShopDialog';dlg.setAttribute('aria-labelledby','spiritShopTitle');
+dlg.innerHTML='<header class="guardian-head"><img src="'+asset+'saint-idle-30fps.webp" alt=""><div><h2 id="spiritShopTitle"></h2><p id="spiritShopText"></p></div><button type="button" id="guardianCloseX" aria-label="Close">×</button></header><div id="guardianWallet"></div><div id="guardianGrid"></div><section id="guardianDetail" hidden><button type="button" id="guardianBack"></button><div id="guardianArt" tabindex="0" role="group"><img id="guardianArtImage" alt="" draggable="false"></div><h3 id="guardianName"></h3><div id="guardianTribe"></div><div id="guardianActions"><button id="guardianAnimate" type="button"></button><b id="guardianOwned"></b><button id="guardianBuy" type="button"></button></div></section><div id="guardianMessage" role="status"></div><button id="spiritShopClose" type="button"></button>';
+document.body.append(dlg);
+const sq=id=>document.getElementById(id),st=(id,value)=>{sq(id).textContent=value},angles=['front','right','back','left'];
+let guardianSelected=null,guardianAngle='front',guardianMotion=false,guardianBag=false,guardianDrag=null;
+const guardianArt=(id,file)=>'assets/guardians/'+id+'/'+file+'?v=74-guardians';
+function guardianWallet(){const s=sd();if(s)st('guardianWallet','✦ '+s.coins+' '+gw().coins)}
+function guardianGrid(){
+ const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
+ guardianSelected=null;sq('guardianDetail').hidden=true;sq('guardianGrid').hidden=false;sq('guardianArtImage').removeAttribute('src');
+ sq('guardianGrid').replaceChildren(...game.GUARDIANS.map(def=>{
+  const b=document.createElement('button');b.type='button';b.className='guardian-tile';b.dataset.guardian=def.id;b.dataset.tribe=def.tribe;
+  const im=document.createElement('img');im.src=guardianArt(def.id,'source.png');im.alt='';im.draggable=false;im.loading='lazy';
+  const name=document.createElement('strong');name.textContent=game.guardianName(def.id,lang());
+  const typ=document.createElement('small');typ.textContent=w.types[def.tribe];
+  const price=document.createElement('b');price.textContent=game.guardianCount(s,def.id)>0?'✓ '+w.owned:'✦ '+def.price;
+  b.append(im,name,typ,price);b.onclick=()=>guardianDetail(def.id);return b;
+ }));
+ guardianWallet();
+}
+function guardianDetail(id){
+ const game=guardianGame(),def=game.guardianById(id);if(!def)return;
+ guardianSelected=id;guardianAngle='front';guardianMotion=false;
+ sq('guardianGrid').hidden=true;sq('guardianDetail').hidden=false;sq('guardianBack').hidden=guardianBag;
+ st('guardianBack','‹ '+gw().back);st('guardianMessage','');
+ for(const angle of angles){const pre=new Image();pre.src=guardianArt(id,angle+'.png')}
+ renderGuardianDetail();
+}
+function renderGuardianDetail(){
+ const game=guardianGame(),s=sd(),def=game.guardianById(guardianSelected),w=gw();if(!def||!s)return;
+ const panel=sq('guardianArt'),im=sq('guardianArtImage'),side=guardianAngle==='left'||guardianAngle==='right';
+ panel.dataset.view=guardianAngle;panel.dataset.motion=guardianMotion?'active':'idle';panel.dataset.tribe=def.tribe;
+ panel.setAttribute('aria-label',w.drag+' · '+w.view[guardianAngle]);
+ // Only a selected side loads its animated asset. Cards remain static and front/back use actual four-view PNG.
+ const url=guardianArt(def.id,side?(guardianMotion?def.action:'idle')+'-'+guardianAngle+'.webp':guardianAngle+'.png');
+ im.onerror=()=>{const fallback=guardianArt(def.id,guardianAngle+'.png');if(im.src!==new URL(fallback,location.href).href)im.src=fallback};
+ if(im.src!==new URL(url,location.href).href)im.src=url;
+ im.alt=game.guardianName(def.id,lang());st('guardianName',im.alt);st('guardianTribe',w.types[def.tribe]);
+ st('guardianAnimate',guardianMotion?w.idle:w.preview);st('guardianOwned',game.guardianCount(s,def.id)>0?'✓ '+w.owned:'');
+ const buy=sq('guardianBuy');buy.hidden=guardianBag;buy.disabled=game.guardianCount(s,def.id)>0||s.coins<def.price;buy.textContent=game.guardianCount(s,def.id)>0?w.owned:w.buy+' ✦ '+def.price;
+ guardianWallet();
+}
+function openShop(id=null){
+ const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
+ guardianBag=typeof id==='string';st('spiritShopTitle',w.title);st('spiritShopText',guardianBag?'':w.notice);st('spiritShopClose',guardianBag?w.back:w.close);
+ sq('guardianCloseX').setAttribute('aria-label',w.close);st('guardianMessage','');
+ if(guardianBag)guardianDetail(id);else guardianGrid();if(!dlg.open)dlg.showModal();
+}
+sq('guardianBack').onclick=()=>{st('guardianMessage','');guardianGrid()};
+sq('guardianAnimate').onclick=()=>{guardianMotion=!guardianMotion;if(!['left','right'].includes(guardianAngle))guardianAngle='right';renderGuardianDetail()};
+sq('guardianBuy').onclick=()=>{
+ if(guardianBag||!guardianSelected)return;
+ const game=guardianGame(),s=sd(),w=gw();if(!game.buyGuardian(s,guardianSelected)){st('guardianMessage',w.poor);renderGuardianDetail();return}
+ if(typeof save==='function')save();if(typeof header==='function')header();st('guardianMessage',w.done);renderGuardianDetail();
+};
+function guardianRotate(step){
+ if(!guardianSelected)return;guardianAngle=angles[(angles.indexOf(guardianAngle)+step+4)%4];renderGuardianDetail();
+}
+const guardianPanel=sq('guardianArt');
+guardianPanel.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;guardianDrag={id:e.pointerId,last:e.clientX,total:0};guardianPanel.classList.add('is-dragging');try{guardianPanel.setPointerCapture(e.pointerId)}catch{}};
+guardianPanel.onpointermove=e=>{if(guardianDrag?.id!==e.pointerId)return;guardianDrag.total+=e.clientX-guardianDrag.last;guardianDrag.last=e.clientX;while(Math.abs(guardianDrag.total)>=47){const step=guardianDrag.total>0?1:-1;guardianDrag.total-=step*47;guardianRotate(step)}};
+for(const type of ['pointerup','pointercancel','lostpointercapture'])guardianPanel.addEventListener(type,e=>{if(guardianDrag?.id===e.pointerId){guardianDrag=null;guardianPanel.classList.remove('is-dragging')}});
+guardianPanel.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();guardianRotate(e.key==='ArrowRight'?1:-1)}};
+guardianPanel.ondragstart=e=>e.preventDefault();
+sq('guardianCloseX').onclick=sq('spiritShopClose').onclick=()=>dlg.close();
+dlg.addEventListener('close',()=>{sq('guardianArtImage').removeAttribute('src');guardianSelected=null;guardianDrag=null;guardianPanel.classList.remove('is-dragging')});
+window.addEventListener('keydown',e=>{if(dlg.open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dlg.close()}},true);
+g.GuardianShop={openStore:()=>openShop(),openInventoryDetail:id=>{if(guardianGame()?.guardianCount(sd(),id)>0)openShop(id)}};
 let drag=null,moved=false;shop.addEventListener('pointerdown',e=>{moved=false;if(e.pointerType==='mouse'){drag={x:e.clientX,start:view.scrollLeft,id:e.pointerId};shop.setPointerCapture(e.pointerId)}});
 shop.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&Math.abs(e.clientX-drag.x)>5){moved=true;view.scrollLeft=drag.start-(e.clientX-drag.x)}});
 shop.addEventListener('pointerup',()=>drag=null);shop.addEventListener('pointercancel',()=>{moved=true;drag=null});shop.addEventListener('click',e=>{if(!moved)openShop();moved=false});
-document.getElementById('lang')?.addEventListener('change',()=>shop.setAttribute('aria-label',(words[lang()]||words.zh)[0]));
+document.getElementById('lang')?.addEventListener('change',()=>shop.setAttribute('aria-label',gw().title));
 const glow=document.createElement('div');glow.id='spiritNightGlow';rect(glow,[440,445,169,117]);world.append(glow);
 g.CitySceneMotion={snapshot:()=>clock.snapshot()};
 })(typeof window==='undefined'?globalThis:window);
@@ -57,16 +129,243 @@ g.CitySceneMotion={snapshot:()=>clock.snapshot()};
 /* Equipment stall: map-specific clerk uses the approved Fire & Rock #90 illustration. */
 (function(){
 'use strict';const world=document.getElementById('world'),view=document.getElementById('view'),layer=document.getElementById('cityMotionLayer');if(!world||!view||!layer)return;
-const languages={zh:['装备店','熔甲兽','火岩系萌兽店员','装备与价格规则尚未开放。','返回主城'],en:['Equipment Shop','Lava Armor','Fire & Rock shopkeeper','Equipment inventory and purchase rules will open later.','Back to city'],ja:['装備店','溶甲獣','火岩族の店員','装備と購入ルールは今後開放します。','街へ戻る'],ko:['장비 상점','용암갑옷수','불꽃 바위 종족 점원','장비 및 구매 규칙은 추후 개방됩니다.','마을로 돌아가기']};
-const lang=()=>document.getElementById('lang')?.value||localStorage.getItem('city-lang')||'zh',words=()=>languages[lang()]||languages.zh;
+
+const weaponShopWords={
+ zh:{title:'装备店',bag:'武器背包',clerk:'熔甲兽 · 火岩系店员',all:'所有种族',owned:'已拥有',shopOnly:'普通·精英·传说武器',price:'试用价格',coin:'星叶',bagCount:'件武器',unique:'种',exclusive:'专属',itemCount:'拥有',browse:'查看',back:'返回列表',close:'返回主城',buy:'购买',bought:'已购买，放入背包',poor:'星叶不足',limit:'背包数量已达上限',empty:'暂未获得符合条件的武器。',inventoryEmpty:'背包中暂无武器。可在装备店购买，或通过挂机探索获得。',tribes:['森林族','水泽族','火岩族','天空族','奇幻族'],roles:['盾牌','近战武器','法杖','弓箭'],views:['正面','背面','左侧','右侧'],grades:['普通','精英','传说'],orig:'原图',notice:'武器仅限所属种族使用 · 战斗装备效果后续开放',inventoryNotice:'只展示已获得武器；目前可查看，装备与战斗加成后续开放。'},
+ en:{title:'Equipment Shop',bag:'Weapon Bag',clerk:'Lava Armor · Fire & Rock shopkeeper',all:'All tribes',owned:'Owned',shopOnly:'Common · Elite · Legendary weapons',price:'Trial price',coin:'Leaves',bagCount:'weapons',unique:'types',exclusive:' exclusive',itemCount:'Owned',browse:'View',back:'Back to list',close:'Back to city',buy:'Buy',bought:'Purchased and placed in your bag',poor:'Not enough Leaves',limit:'Inventory limit reached',empty:'No obtained weapons match this filter.',inventoryEmpty:'Your bag is empty. Buy weapons at the equipment shop or find them during idle exploration.',tribes:['Forest','Water','Fire & Rock','Sky','Fantasy'],roles:['Shield','Melee','Staff','Bow'],views:['Front','Back','Left','Right'],grades:['Common','Elite','Legendary'],orig:'Original',notice:'Each weapon is exclusive to its tribe · Battle effects open later',inventoryNotice:'Only acquired weapons are shown. Equip and battle effects open later.'},
+ ja:{title:'装備店',bag:'武器バッグ',clerk:'溶甲獣 · 火岩族の店員',all:'全種族',owned:'所持',shopOnly:'普通・精鋭・伝説武器',price:'試用価格',coin:'星葉',bagCount:'個',unique:'種類',exclusive:'専用',itemCount:'所持',browse:'見る',back:'一覧へ',close:'街へ戻る',buy:'購入',bought:'購入してバッグに収納しました',poor:'星葉不足',limit:'バッグの上限に達しました',empty:'条件に合う武器はありません。',inventoryEmpty:'バッグは空です。装備店で購入するか、放置探索で入手できます。',tribes:['森族','水族','火岩族','空族','幻族'],roles:['盾','近接武器','杖','弓'],views:['正面','背面','左側','右側'],grades:['普通','精鋭','伝説'],orig:'原画',notice:'武器は各種族専用 · 装備効果は今後解放',inventoryNotice:'入手済みの武器のみ表示。装備と戦闘効果は今後解放します。'},
+ ko:{title:'장비 상점',bag:'무기 가방',clerk:'용암갑옷수 · 불꽃 바위 종족 점원',all:'전체 종족',owned:'보유',shopOnly:'일반·정예·전설 무기',price:'체험 가격',coin:'별잎',bagCount:'개 무기',unique:'종류',exclusive:' 전용',itemCount:'보유',browse:'보기',back:'목록',close:'마을로 돌아가기',buy:'구매',bought:'구매하여 가방에 넣었습니다',poor:'별잎 부족',limit:'가방 수량 한도',empty:'조건에 맞는 무기가 없습니다.',inventoryEmpty:'가방이 비었습니다. 장비 상점에서 구입하거나 자동 탐험에서 획득하세요.',tribes:['숲 종족','물 종족','불과 돌 종족','하늘 종족','환상 종족'],roles:['방패','근접 무기','지팡이','활'],views:['정면','후면','왼쪽','오른쪽'],grades:['일반','정예','전설'],orig:'원본',notice:'무기는 각 종족 전용 · 전투 효과 추후 개방',inventoryNotice:'획득한 무기만 표시합니다. 장착과 전투 효과는 추후 개방합니다.'}
+};
+const game=window.CityState;
+const language=()=>document.getElementById('lang')?.value||localStorage.getItem('city-lang')||'zh',words=()=>weaponShopWords[language()]||weaponShopWords.zh;
+
+const bagWords={
+ zh:{title:'我的背包',notice:'已获得的物品与货币都存放在这里。孵化中的萌蛋单独计数。',coins:'金币（星叶）',points:'兑换积分',special:'特殊积分',categories:['武器','宝石','萌蛋','守护灵','强化材料','任务道具'],empty:'此分类暂无已获得物品。',coming:'相关获取与使用功能后续开放。',available:'背包中',incubating:'孵化中',ready:'孵化完成',incubation:'孵化状态 · 不计入背包数量',unit:'件',min:'分钟',none:'暂无孵化中的萌蛋'},
+ en:{title:'My Backpack',notice:'Your acquired items and currencies are stored here. Incubating eggs are counted separately.',coins:'Gold (Leaves)',points:'Exchange points',special:'Special points',categories:['Weapons','Gems','Eggs','Guardian spirits','Upgrade materials','Quest items'],empty:'No acquired items in this category yet.',coming:'Acquisition and use open later.',available:'In bag',incubating:'Incubating',ready:'Ready to hatch',incubation:'Incubation · Not counted in bag',unit:'items',min:'min',none:'No eggs incubating'},
+ ja:{title:'マイバッグ',notice:'入手したアイテムと通貨です。孵化中の卵は別に表示します。',coins:'ゴールド（星葉）',points:'交換点',special:'特別点',categories:['武器','宝石','卵','守護霊','強化素材','任務アイテム'],empty:'この種類の入手済みアイテムはありません。',coming:'入手・使用は今後解放します。',available:'所持',incubating:'孵化中',ready:'孵化準備完了',incubation:'孵化ステータス · 所持数に含みません',unit:'個',min:'分',none:'孵化中の卵はありません'},
+ ko:{title:'내 가방',notice:'획득한 아이템과 화폐입니다. 부화 중인 알은 별도로 계산합니다.',coins:'골드（별잎）',points:'교환 점수',special:'특별 점수',categories:['무기','보석','알','수호령','강화 재료','임무 아이템'],empty:'이 분류에 획득한 아이템이 없습니다.',coming:'획득 및 사용 기능은 추후 개방됩니다.',available:'보유',incubating:'부화 중',ready:'부화 준비 완료',incubation:'부화 상태 · 가방 수량 제외',unit:'개',min:'분',none:'부화 중인 알 없음'}
+};
+const BAG_CATEGORIES=['weapons','gems','eggs','spirits','materials','quests'];
+const BW=()=>bagWords[language()]||bagWords.zh;
+const bagIcons={weapons:'⚔',gems:'◆',eggs:'●',spirits:'✦',materials:'▤',quests:'▧'};
+const bagGemColors={ruby:'#c86648',jade:'#789b5d',pearl:'#8dbfc9',amber:'#cb9a42',amethyst:'#9679ac'};
+const eggKeys=['normal','rare','legendary'];
+
 function position(el,x,y,w,h){el.style.left=x/1402*100+'%';el.style.top=y/1122*100+'%';el.style.width=w/1402*100+'%';el.style.height=h/1122*100+'%'}
 const clerk=document.createElement('div');clerk.id='equipmentClerk';clerk.setAttribute('aria-hidden','true');position(clerk,877,560,59,48);const portrait=document.createElement('img');portrait.src='assets/portraits/90.png?v=69';portrait.alt='';portrait.draggable=false;clerk.append(portrait);layer.append(clerk);
-const shop=document.createElement('button');shop.type='button';shop.id='equipmentShopHotspot';shop.setAttribute('aria-label',words()[0]);position(shop,826,495,174,181);world.append(shop);
-const dlg=document.createElement('dialog');dlg.id='equipmentShopDialog';dlg.className='city-shop-dialog';dlg.innerHTML='<h2></h2><div class="equipmentShopPortrait"><img src="assets/portraits/90.png?v=69" alt=""><strong></strong><small></small></div><p></p><button type="button"></button>';document.body.append(dlg);
-const cls=dlg.querySelector('button');cls.onclick=()=>dlg.close();
-function open(){const w=words();dlg.querySelector('h2').textContent=w[0];dlg.querySelector('strong').textContent=w[1];dlg.querySelector('small').textContent=w[2];dlg.querySelector('p').textContent=w[3];cls.textContent=w[4];if(!dlg.open)dlg.showModal()}
+const shop=document.createElement('button');shop.type='button';shop.id='equipmentShopHotspot';shop.setAttribute('aria-label',words().title);position(shop,826,495,174,181);world.append(shop);
+const dlg=document.createElement('dialog');dlg.id='equipmentShopDialog';dlg.className='city-shop-dialog weapon-shop';dlg.setAttribute('aria-labelledby','weaponShopTitle');
+dlg.innerHTML='<header class="weapon-head"><img class="weapon-shop-clerk" src="assets/portraits/90.png?v=69" alt=""><div class="weapon-heading"><h2 id="weaponShopTitle"></h2><p id="weaponClerk"></p></div><button class="weapon-x" id="weaponShopX" type="button" aria-label="Close">×</button></header><div class="weapon-statbar"><strong id="weaponBalance"></strong><span id="weaponInventoryCount"></span></div><div id="bagWallet" hidden><div class="bag-wallet-cell gold"><span id="bagCoinsLabel"></span><b id="bagCoins"></b></div><div class="bag-wallet-cell point"><span id="bagPointsLabel"></span><b id="bagPoints"></b></div><div class="bag-wallet-cell special"><span id="bagSpecialLabel"></span><b id="bagSpecial"></b></div></div><div id="bagCategoryBar" role="group" hidden></div><p class="weapon-notice" id="weaponNotice"></p><div id="weaponListMode"><div class="weapon-filter" role="group" id="weaponTribeFilter"></div><div class="weapon-filter" role="group" id="weaponGradeFilter"></div><div class="weapon-list-label"><strong id="weaponListLabel"></strong><button id="weaponOwnedFilter" type="button" aria-pressed="false"></button></div><div id="weaponGrid"></div><p id="weaponEmpty" hidden></p></div><section id="weaponDetail" hidden><button type="button" id="weaponDetailBack"></button><div class="weapon-detail-art" tabindex="0" role="group"><img id="weaponDetailImage" alt="" draggable="false"></div><h3 id="weaponDetailTitle"></h3><p id="weaponDetailMeta"></p><div class="weapon-purchase"><span id="weaponDetailOwned"></span><button type="button" id="weaponBuy"></button></div></section><section id="bagOtherMode" hidden><h3 id="bagOtherLabel"></h3><div id="bagItems"></div><p id="bagOtherEmpty" hidden></p><section id="bagIncubation" hidden><h3 id="bagIncubationTitle"></h3><div id="bagIncubatingList"></div><p id="bagIncubationEmpty" hidden></p></section></section><div id="weaponShopMessage" role="status" aria-live="polite"></div><button type="button" id="weaponShopClose"></button>';
+document.body.append(dlg);
+const q=id=>document.getElementById(id),roles=game?.WEAPON_ROLES||['shield','melee','staff','bow'],grades=game?.WEAPON_GRADES||['common','elite','legendary'],tribes=game?.WEAPON_TRIBES||['forest','water','fire','sky','fantasy'];
+const views=['front','back','left','right'];
+const safeState=()=>typeof data!=='undefined'?data:null;
+const inventoryTotal=s=>game.WEAPONS.reduce((n,w)=>n+game.weaponCount(s,w.id),0);
+const inventoryTypes=s=>game.WEAPONS.filter(w=>game.weaponCount(s,w.id)>0).length;
+const art=(w,angle='source')=>'assets/weapons/'+w.grade+'/'+angle+'/'+w.tribe+'-'+w.role+'.png?v='+(w.grade==='common'?'71':'77-'+w.grade);
+const text=(id,value)=>{q(id).textContent=value};
+const sign='✿ ';
+let bagMode=false,ownedFilter=false,filter='all',gradeFilter='all',selected=null,currentView='front',signature='';
+
+let bagCategory='weapons';
+function inventorySignature(s){return JSON.stringify(bagMode?[s.weaponInventory,s.gems,s.eggs,s.sacredEggs,s.incubation,s.spiritInventory,s.materialInventory,s.questInventory]:s.weaponInventory||{})}
+function bagWallet(){
+ if(!bagMode)return;
+ const s=safeState(),w=BW();if(!s)return;
+ text('bagCoinsLabel',w.coins);text('bagPointsLabel',w.points);text('bagSpecialLabel',w.special);
+ text('bagCoins',s.coins);text('bagPoints',s.exchangePoints);text('bagSpecial',s.specialPoints);
+}
+function renderBagTabs(){
+ if(!bagMode)return;
+ const s=safeState(),w=BW(),counts=game.bagSummary(s).counts;
+ q('bagCategoryBar').replaceChildren(...BAG_CATEGORIES.map((key,i)=>{
+  const b=document.createElement('button');b.type='button';b.dataset.bagCategory=key;b.setAttribute('aria-pressed',String(bagCategory===key));
+  const icon=document.createElement('span');icon.className='bag-tab-icon';icon.setAttribute('aria-hidden','true');icon.textContent=bagIcons[key];
+  const label=document.createElement('span');label.textContent=w.categories[i];
+  const n=document.createElement('small');n.textContent=counts[key]||0;
+  b.append(icon,label,n);b.onclick=()=>{bagCategory=key;filter='all';gradeFilter='all';selected=null;status('');resetList();};return b;
+ }));
+}
+function eggName(k){if(k==='sacred')return ({zh:'圣蛋',en:'Sacred Egg',ja:'聖なる卵',ko:'성스러운 알'})[language()]||'Sacred Egg';return (typeof eggWords!=='undefined'?eggWords[language()]?.[k]:null)||({normal:'Common egg',rare:'Elite egg',legendary:'Legendary egg'})[k]}
+function renderBagCard(id,name,count,kind,extra=''){
+ const knownSpirit=kind==='spirits'&&game.guardianById?.(id);const tile=document.createElement(knownSpirit?'button':'div');tile.className='bag-item';tile.dataset.bagItem=id;if(knownSpirit){tile.type='button';tile.dataset.guardian=id;tile.onclick=()=>window.GuardianShop?.openInventoryDetail(id)}
+ const artBox=document.createElement('span');artBox.className='bag-item-art';
+ if(kind==='eggs'||kind==='incubation'){
+  artBox.classList.add('eggArt','egg-'+id);
+  const im=document.createElement('img');im.src='assets/nav/egg.webp';im.alt='';im.draggable=false;artBox.append(im)
+ }else if(knownSpirit){const im=document.createElement('img');im.src='assets/guardians/'+id+'/source.png?v=74-guardians';im.alt='';im.draggable=false;artBox.append(im)}else if(kind==='gems'){
+  const gem=document.createElement('span');gem.className='bag-gem-icon';gem.style.setProperty('--gem-color',bagGemColors[id]||'#9876b2');gem.textContent='◆';artBox.append(gem)
+ }else{artBox.textContent=bagIcons[kind]||'✦'}
+ const meta=document.createElement('div'),title=document.createElement('strong');title.textContent=name;meta.append(title);
+ if(extra){const info=document.createElement('small');info.textContent=extra;meta.append(info)}
+ const qn=document.createElement('b');qn.className='bag-item-quantity';qn.textContent='×'+count;tile.append(artBox,meta,qn);return tile;
+}
+function timeStatus(at){const w=BW();return at<=Date.now()?w.ready:w.incubating+' · '+Math.max(1,Math.ceil((at-Date.now())/60000))+' '+w.min}
+function refreshIncubation(){
+ if(!bagMode||bagCategory!=='eggs')return;
+ const s=safeState();if(!s)return;
+ for(const el of dlg.querySelectorAll('[data-bag-incubation]')){const at=s.incubation?.[el.dataset.bagIncubation];if(at)el.textContent=timeStatus(at)}
+}
+function renderBagItems(){
+ const s=safeState(),w=BW(),root=q('bagItems'),box=q('bagIncubation'),kind=bagCategory;
+ q('weaponListMode').hidden=true;q('weaponDetail').hidden=true;q('bagOtherMode').hidden=false;
+ text('bagOtherLabel',w.categories[BAG_CATEGORIES.indexOf(kind)]+' · '+game.bagSummary(s).counts[kind]+' '+w.unit);
+ const items=[];
+ if(kind==='gems'){for(const g of game.GEMS){const count=s.gems?.[g.id]||0;if(count>0)items.push(renderBagCard(g.id,typeof T==='function'?T(g.id):g.id,count,'gems'))}}
+ else if(kind==='eggs'){for(const k of eggKeys){const count=s.eggs?.[k]||0;if(count>0)items.push(renderBagCard(k,eggName(k),count,'eggs',w.available))}if(s.sacredEggs>0)items.push(renderBagCard('sacred',eggName('sacred'),s.sacredEggs,'eggs',w.available))}
+ else{
+  const map={spirits:s.spiritInventory,materials:s.materialInventory,quests:s.questInventory}[kind]||{};
+  for(const [id,count] of Object.entries(map))if(Number.isSafeInteger(count)&&count>0)items.push(renderBagCard(id,kind==='spirits'&&game.guardianById?.(id)?game.guardianName(id,language()):id,count,kind))
+ }
+ root.replaceChildren(...items);
+ q('bagOtherEmpty').hidden=items.length>0;
+ text('bagOtherEmpty',w.empty+(['materials','quests'].includes(kind)?' '+w.coming:''));
+ box.hidden=kind!=='eggs';q('bagIncubatingList').replaceChildren();
+ if(kind==='eggs'){
+  text('bagIncubationTitle',w.incubation);
+  const incubating=eggKeys.filter(k=>Number.isFinite(s.incubation?.[k])&&s.incubation[k]>0);
+  for(const k of incubating){
+   const tile=renderBagCard(k,eggName(k),1,'incubation',timeStatus(s.incubation[k]));
+   const status=tile.querySelector('small');status.dataset.bagIncubation=k;
+   // This is a live occupied incubation slot, not another item in the backpack.
+   tile.querySelector('.bag-item-quantity').hidden=true;
+   q('bagIncubatingList').append(tile);
+  }
+  q('bagIncubationEmpty').hidden=incubating.length>0;text('bagIncubationEmpty',w.none);
+ }
+ signature=inventorySignature(s);bagWallet();
+}
+
+function status(message){text('weaponShopMessage',message||'')}
+function updateStats(){
+ const s=safeState(),w=words();if(!s)return;
+ text('weaponBalance',sign+s.coins+' '+w.coin);
+ text('weaponInventoryCount',inventoryTotal(s)+' '+w.bagCount+' · '+inventoryTypes(s)+' '+w.unique);bagWallet();
+ if(selected){
+  const def=game.weaponById(selected);if(!def)return;
+  const count=game.weaponCount(s,def.id);text('weaponDetailOwned',w.itemCount+' ×'+count);
+  const purchase=q('weaponBuy');purchase.hidden=bagMode||!grades.includes(def.grade)||!Number.isSafeInteger(def.price);purchase.disabled=purchase.hidden||s.coins<def.price||count>=99999;
+  text('weaponBuy',w.buy+' · '+sign+def.price);
+ }
+}
+function renderFilters(){
+ const w=words(),root=q('weaponTribeFilter');
+ root.replaceChildren(...['all',...tribes].map((key,i)=>{const b=document.createElement('button');b.type='button';b.dataset.tribe=key;b.textContent=i?w.tribes[i-1]:w.all;b.setAttribute('aria-pressed',String(key===filter));b.onclick=()=>{filter=key;status('');renderList();renderFilters()};return b}));
+ const gr=q('weaponGradeFilter'),allGrade=({zh:'全部品质',en:'All qualities',ja:'全ランク',ko:'전체 등급'})[language()]||'All qualities';gr.replaceChildren(...['all',...grades].map((key,i)=>{const b=document.createElement('button');b.type='button';b.dataset.weaponGrade=key;b.textContent=i?w.grades[i-1]:allGrade;b.setAttribute('aria-pressed',String(key===gradeFilter));b.onclick=()=>{gradeFilter=key;status('');renderList();renderFilters()};return b}));const owned=q('weaponOwnedFilter');owned.hidden=bagMode;owned.textContent=w.owned;owned.setAttribute('aria-pressed',String(ownedFilter));
+ text('weaponListLabel',bagMode?w.owned:w.shopOnly+' · '+w.price);
+}
+function renderList(){
+ const s=safeState(),w=words();if(!s)return;
+ const items=game.WEAPONS.filter(item=>(bagMode?game.weaponCount(s,item.id)>0:grades.includes(item.grade)&&Number.isSafeInteger(item.price)&&(!ownedFilter||game.weaponCount(s,item.id)>0))&&(filter==='all'||item.tribe===filter)&&(gradeFilter==='all'||item.grade===gradeFilter));
+ const grid=q('weaponGrid'),scroll=grid.scrollTop;
+ grid.replaceChildren(...items.map(item=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='weapon-tile grade-'+item.grade;btn.dataset.grade=item.grade;btn.dataset.weapon=item.id;btn.dataset.tribe=item.tribe;
+  const img=document.createElement('img');img.src=art(item);img.alt='';img.draggable=false;img.loading='lazy';img.onerror=()=>{img.hidden=true;btn.classList.add('weapon-art-missing')};
+  const title=document.createElement('strong');title.textContent=game.weaponName(item.id,language());
+  const meta=document.createElement('small');meta.textContent=w.grades[grades.indexOf(item.grade)]+' · '+w.tribes[item.tribeIndex]+w.exclusive+' · '+w.roles[roles.indexOf(item.role)];
+  const foot=document.createElement('span');foot.className='weapon-tile-foot';const count=document.createElement('span');count.textContent=w.itemCount+' ×'+game.weaponCount(s,item.id);
+  const p=document.createElement('b');p.textContent=bagMode?w.browse:sign+item.price;foot.append(count,p);btn.append(img,title,meta,foot);
+  btn.onclick=()=>{selected=item.id;currentView='front';status('');renderDetail();};return btn;
+ }));grid.scrollTop=scroll;
+ q('weaponEmpty').hidden=items.length!==0;text('weaponEmpty',bagMode&&!inventoryTotal(s)?w.inventoryEmpty:w.empty);
+ signature=inventorySignature(s);updateStats();
+}
+const artPanel=q('weaponDetail').querySelector('.weapon-detail-art'),artImage=q('weaponDetailImage');
+const rotateOrder=['front','right','back','left'];
+const rotateLabels={zh:'左右拖动或使用左右方向键旋转武器',en:'Drag horizontally or use the arrow keys to rotate the weapon',ja:'左右にドラッグするか矢印キーで武器を回転',ko:'좌우로 드래그하거나 방향키로 무기 회전'};
+let rotationAssets=null,rotationRequest=0,rotationDrag=null;
+function preloadRotation(def){
+ if(rotationAssets?.id===def.id)return rotationAssets;
+ const loaded={id:def.id,images:{}};
+ for(const angle of [...rotateOrder,'source']){
+  const image=new Image();
+  const ready=new Promise(resolve=>{image.onload=()=>resolve(image.src);image.onerror=()=>resolve(null)});
+  loaded.images[angle]={image,ready};image.src=art(def,angle);
+ }
+ rotationAssets=loaded;return loaded;
+}
+function paintRotation(def,animate=false,direction=1){
+ const loaded=preloadRotation(def),angle=currentView,token=++rotationRequest;
+ artPanel.dataset.view=angle;
+ artPanel.setAttribute('aria-label',(rotateLabels[language()]||rotateLabels.zh)+' · '+words().views[views.indexOf(angle)]);
+ artImage.alt=game.weaponName(def.id,language());artImage.draggable=false;
+ const show=src=>{
+   if(token!==rotationRequest||selected!==def.id||q('weaponDetail').hidden)return;
+   if(!src){artImage.hidden=true;return}
+   artImage.hidden=false;
+   if(artImage.src!==src){
+    artImage.src=src;
+    if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     artImage.getAnimations?.().forEach(a=>a.cancel());
+     artImage.animate?.([{transform:'translateX('+(-direction*7)+'px) scaleX(.94)',opacity:.88},{transform:'translateX(0) scaleX(1)',opacity:1}],{duration:130,easing:'ease-out'});
+    }
+   }
+ };
+ const entry=loaded.images[angle],fallback=loaded.images.source;
+ if(entry.image.complete&&entry.image.naturalWidth)show(entry.image.src);
+ else entry.ready.then(src=>src?show(src):fallback.ready.then(show));
+}
+function rotateStep(step){
+ if(!dlg.open||q('weaponDetail').hidden||!selected)return;
+ const def=game.weaponById(selected);if(!def)return;
+ const i=Math.max(0,rotateOrder.indexOf(currentView));currentView=rotateOrder[(i+step+4)%4];
+ paintRotation(def,true,step);
+}
+artPanel.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||!selected)return;
+ rotationDrag={id:e.pointerId,lastX:e.clientX,total:0};
+ artPanel.classList.add('is-dragging');
+ try{artPanel.setPointerCapture(e.pointerId)}catch{}
+});
+artPanel.addEventListener('pointermove',e=>{
+ if(rotationDrag?.id!==e.pointerId)return;
+ rotationDrag.total+=e.clientX-rotationDrag.lastX;rotationDrag.lastX=e.clientX;
+ const threshold=Math.max(24,Math.min(52,artPanel.clientWidth*.16));
+ while(Math.abs(rotationDrag.total)>=threshold){
+  const step=rotationDrag.total>0?1:-1;rotationDrag.total-=step*threshold;rotateStep(step);
+ }
+});
+function finishRotation(e){if(rotationDrag?.id!==e.pointerId)return;rotationDrag=null;artPanel.classList.remove('is-dragging')}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])artPanel.addEventListener(type,finishRotation);
+artPanel.addEventListener('dragstart',e=>e.preventDefault());
+artPanel.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();rotateStep(e.key==='ArrowRight'?1:-1)}});
+function renderDetail(){
+ const w=words(),s=safeState(),def=game.weaponById(selected);if(!s||!def)return;
+ q('weaponListMode').hidden=true;q('weaponDetail').hidden=false;q('weaponDetail').dataset.grade=def.grade;
+ text('weaponDetailBack','‹ '+w.back);text('weaponDetailTitle',game.weaponName(def.id,language()));
+ text('weaponDetailMeta',w.grades[grades.indexOf(def.grade)]+' · '+w.tribes[def.tribeIndex]+w.exclusive+' · '+w.roles[roles.indexOf(def.role)]);
+ paintRotation(def);
+ updateStats();signature=inventorySignature(s);
+}
+function resetList(){selected=null;q('weaponDetail').hidden=true;q('bagOtherMode').hidden=true;if(bagMode){renderBagTabs();if(bagCategory!=='weapons'){renderBagItems();return}}q('weaponListMode').hidden=false;renderFilters();renderList()}
+function syncShop(){
+ if(!dlg.open)return;const s=safeState();if(!s)return;
+ if(signature!==inventorySignature(s)){if(bagMode)renderBagTabs();if(selected)renderDetail();else if(bagMode&&bagCategory!=="weapons")renderBagItems();else renderList()}else{updateStats();refreshIncubation()}
+}
+function openMode(inventory){
+ if(!game?.WEAPONS||!safeState())return;
+ bagMode=!!inventory;bagCategory='weapons';ownedFilter=false;filter='all';gradeFilter='all';selected=null;status('');q('bagWallet').hidden=!bagMode;q('bagCategoryBar').hidden=!bagMode;
+ const w=words();text('weaponShopTitle',bagMode?BW().title:w.title);text('weaponClerk',bagMode?'':w.clerk);
+ dlg.classList.toggle('inventory-mode',bagMode);text('weaponNotice',bagMode?BW().notice:w.notice);text('weaponShopClose',w.close);q('weaponShopX').setAttribute('aria-label',w.close);
+ resetList();if(!dlg.open)dlg.showModal();q('weaponShopX').focus();
+}
+q('weaponShopX').onclick=q('weaponShopClose').onclick=()=>dlg.close();
+q('weaponOwnedFilter').onclick=()=>{ownedFilter=!ownedFilter;renderFilters();renderList();status('')};
+q('weaponDetailBack').onclick=()=>{status('');resetList()};
+q('weaponBuy').onclick=()=>{
+ if(bagMode||!selected)return;const s=safeState(),w=words(),def=game.weaponById(selected);if(!s||!def)return;
+ const purchase=game.buyWeapon(s,selected);if(!purchase){status(s.coins<def.price?w.poor:w.limit);updateStats();return}
+ if(typeof save==='function')save();if(typeof header==='function')header();
+ status(w.bought);updateStats();signature=inventorySignature(s);
+};
+window.addEventListener('keydown',e=>{if(dlg.open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dlg.close()}},true);
+dlg.addEventListener('cancel',e=>{e.preventDefault();dlg.close()});
+function open(){openMode(false)}
 let drag=null,moved=false;shop.addEventListener('pointerdown',e=>{moved=false;if(e.pointerType==='mouse'){drag={id:e.pointerId,x:e.clientX,start:view.scrollLeft};shop.setPointerCapture(e.pointerId)}});
 shop.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&Math.abs(e.clientX-drag.x)>5){moved=true;view.scrollLeft=drag.start-(e.clientX-drag.x)}});
 shop.addEventListener('pointerup',()=>drag=null);shop.addEventListener('pointercancel',()=>{drag=null;moved=true});shop.addEventListener('click',()=>{if(!moved)open();moved=false});
-document.getElementById('lang')?.addEventListener('change',()=>shop.setAttribute('aria-label',words()[0]));
+document.getElementById('lang')?.addEventListener('change',()=>{shop.setAttribute('aria-label',words().title);if(dlg.open)openMode(bagMode)});
+window.WeaponShop={openStore:open,openInventory:()=>openMode(true),refresh:syncShop};
+setInterval(syncShop,500);
+
 })();
