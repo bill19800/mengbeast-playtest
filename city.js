@@ -113,7 +113,7 @@ function codexPanel(){stopCodex26();const visible=C.ALL.filter(id=>(filter==='al
  body.querySelectorAll('.roster .card').forEach(card=>{card.onclick=()=>{if(['25','26','27'].includes(card.dataset.id))playCodex26(card);else stopCodex26()};if(['25','26','27'].includes(card.dataset.id)){card.tabIndex=0;card.setAttribute('role','button');card.style.cursor='pointer';card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playCodex26(card)}}}});
 }
 
-function openAttributes(id){stopCodex26();try{sessionStorage.setItem('mengbeast-skill-return',JSON.stringify({filter,qualityFilter,scroll:body.scrollTop,camera:range()?view.scrollLeft/range():.5}))}catch{}location.href='stats-lab.html?v=60'+(id&&data.owned.includes(id)&&id>=25&&id<=30?'&live=1&id='+id:'')}
+function openAttributes(id){stopCodex26();try{sessionStorage.setItem('mengbeast-skill-return',JSON.stringify({filter,qualityFilter,scroll:body.scrollTop,camera:range()?view.scrollLeft/range():.5}))}catch{}location.href='stats-lab.html?v=64'+(id&&data.owned.includes(id)&&id>=25&&id<=30?'&live=1&id='+id:'')}
 function counterPanel(){
  stopCodex26();const cycle=['water','fire','forest','fantasy','sky'],icons={water:'💧',fire:'🔥',forest:'🍃',fantasy:'🔮',sky:'🌪️'},colors={water:'#75a9bf',fire:'#cb6d4b',forest:'#789552',fantasy:'#977cb6',sky:'#91aebb'},nodes=cycle.map((key,i)=>{let angle=-Math.PI/2+i*2*Math.PI/5;return{key,x:50+36*Math.cos(angle),y:50+35*Math.sin(angle)}});
  const arrows=nodes.map((a,i)=>{let b=nodes[(i+1)%5],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);return '<line x1="'+(a.x+dx/len*10)+'" y1="'+(a.y+dy/len*10)+'" x2="'+(b.x-dx/len*12)+'" y2="'+(b.y-dy/len*12)+'" stroke="#98784d" stroke-width="1.4" marker-end="url(#arr)"/>'}).join('');
