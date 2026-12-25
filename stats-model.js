@@ -30,7 +30,8 @@ tank:{role:['肉盾','Tank','盾役','탱커'],skills:[['守卫撞击','Guard bu
 mage:{role:['法师','Mage','魔法使い','마법사'],skills:[['元素轻击','Element shot','属性弾','속성 탄',0,0],['小型元素爆裂','Lesser burst','小さな属性爆発','작은 속성 폭발',18,8.5]]},
 heal:{role:['治疗','Healer','治療','치유'],skills:[['治愈微光','Lesser heal','小さな回復','가벼운 치유',10,1.23],['集中疗愈','Focused heal','集中回復','집중 회복',36,8]]},
 support:{role:['辅助','Support','補助','지원'],skills:[['念力轻击','Spirit shot','念力弾','염력 탄',0,0],['微光守护','Lesser ward','小さな加護','작은 수호',18,8.5]]}};
-if(CN)for(const d of CN.ordinary){const base=coreRoles.find(r=>r.id===d.ref),spec=shared[d.kind];roles.push({...base,id:d.id,name:d.name,role:spec.role,skills:spec.skills,ordinary:true,ordinaryKind:d.kind,idea:['普通怪：最高精英，基础能力和技能低于同级传说；可通过阵容配合发挥作用。','Ordinary creature: Elite cap, weaker than equal-level Legendary; useful in team roles.','普通怪は精鋭上限。伝説より弱いが連携を活用。','일반 몬스터는 정예 상한. 전설보다 약하지만 조합으로 활용.']})}
+const eliteSkills={"fighter":[["元素重击","Element strike","属性強打","속성 강타",0,0],["蓄势冲击","Charged strike","溜め強打","충전 강타",18,6.5]],"tank":[["守卫撞击","Guard bump","守りの体当たり","수호 충돌",0,0],["坚韧护盾","Stalwart shield","堅牢な盾","굳센 보호막",18,8.4]],"mage":[["元素法弹","Element bolt","属性弾","속성 마탄",0,0],["元素聚爆","Element burst","属性爆裂","속성 폭발",18,7.9]],"heal":[["治愈灵光","Restoring light","癒しの光","치유의 빛",10,1.23],["聚灵疗愈","Greater recovery","集中回復","집중 회복",36,7.4]],"support":[["念力法弹","Spirit bolt","念力弾","염력 탄",0,0],["元素守护","Element ward","属性の加護","속성 수호",18,7.9]]};
+if(CN)for(const d of CN.trainable){const base=coreRoles.find(r=>r.id===d.ref),spec=shared[d.kind];roles.push({...base,id:d.id,name:d.name,role:spec.role,skills:d.eliteSpecies?eliteSkills[d.kind]:spec.skills,ordinary:true,eliteSpecies:!!d.eliteSpecies,ordinaryKind:d.kind,idea:d.eliteSpecies?['精英怪：初始精英，最高传说；战力介于普通怪与同职业原生传说之间。','Elite species: Elite minimum, Legendary maximum; stronger than ordinary species but below native Legendary.','精鋭種：精鋭から伝説まで。普通種より強く、原生伝説より控えめ。','정예종: 정예에서 전설까지. 일반종보다 강하고 태생 전설보다 낮습니다.'] : ['普通怪：最高精英，基础能力和技能低于同级传说；可通过阵容配合发挥作用。','Ordinary creature: Elite cap, weaker than equal-level Legendary; useful in team roles.','普通怪は精鋭上限。伝説より弱いが連携を活用。','일반 몬스터는 정예 상한. 전설보다 약하지만 조합으로 활용.']})}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function apportion(weights,total){
  const sum=weights.reduce((a,b)=>a+b,0);const exact=weights.map(w=>w*total/sum),out=exact.map(Math.floor);let left=total-out.reduce((a,b)=>a+b,0);const order=exact.map((v,i)=>[i,v-out[i],weights[i]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0]-b[0]);for(let i=0;i<left;i++)out[order[i][0]]++;return out
@@ -45,7 +46,7 @@ function fixedAllocation(role,total){
 function budget(quality,level){const q=qualities[quality],L=clamp(Math.floor(level)||1,1,50);return {fixed:q.fixed+3*(L-1),free:q.free+2*(L-1),total:q.fixed+q.free+5*(L-1),level:L}}
 function effective(x,budget){const a=.35*budget,b=.15*budget;return Math.min(x,a)+.70*Math.min(Math.max(0,x-a),b)+.35*Math.max(0,x-a-b)}
 function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
- quality=role.ordinary?Math.min(2,quality):quality;const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
+ quality=role.eliteSpecies?clamp(quality,2,3):role.ordinary?Math.min(2,quality):quality;const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
  if(used>bd.free)throw new RangeError('points exceed budget');
  const raw=fix.map((v,i)=>v+alloc[i]),eff=raw.map(x=>effective(x,bd.total)),[str,agi,def,spi,vit,wil]=eff,L=bd.level;
  const result={...bd,fix,raw,alloc,eff,used,remaining:bd.free-used,hp:Math.round(role.hp0+4*vit+1.6*(L-1)),
@@ -55,7 +56,7 @@ function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
  movement:clamp(1+(agi-12)/(100+2*L),.88,1.25),attackSpeed:1/Math.max(.80,1-.0028*agi),
  spirit:Math.round(75+.8*spi+.25*wil),regen:+(4+.035*wil).toFixed(2),
  resourceMax:role.energy==='rage'?100:Math.round(75+.8*spi+.25*wil),resourceStart:role.energy==='rage'?20:Math.round(.7*(75+.8*spi+.25*wil))};
- if(role.ordinary){result.hp=Math.round(result.hp*.90);for(const k of ['patk','matk','heal'])result[k]=+(result[k]*.88).toFixed(1);for(const k of ['pdr','mdr','cc','evade'])result[k]*=.90;result.movement*=.97;result.attackSpeed*=.97;result.regen=+(result.regen*.88).toFixed(2);for(const k of ['spirit','resourceMax','resourceStart'])result[k]=Math.max(1,Math.round(result[k]*.95));}
+ if(role.ordinary){const e=role.eliteSpecies;result.hp=Math.round(result.hp*(e?.96:.90));for(const k of ['patk','matk','heal'])result[k]=+(result[k]*(e?.94:.88)).toFixed(1);for(const k of ['pdr','mdr','cc','evade'])result[k]*=e?.95:.90;result.movement*=e?.985:.97;result.attackSpeed*=e?.985:.97;result.regen=+(result.regen*(e?.94:.88)).toFixed(2);for(const k of ['spirit','resourceMax','resourceStart'])result[k]=Math.max(1,Math.round(result[k]*(e?.98:.95)));}
  return result
 }
 const api={attrs,qualities,roles,apportion,fixedAllocation,budget,effective,derive};if(typeof module!=='undefined')module.exports=api;else g.StatsLab=api;

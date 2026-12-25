@@ -21,12 +21,13 @@ const defs=[
  {id:29,name:'树皮守护者',role:'tank',hp:220,atk:14,range:88,spd:148},
  {id:30,name:'花叶守护灵',role:'heal',hp:100,atk:18,range:310,spd:164}
 ];
-const baseDefs=defs.slice();if(CN)for(const m of CN.ordinary){const b=baseDefs.find(d=>d.id===m.ref);defs.push({...b,id:m.id,name:m.name[0],role:m.role,ordinary:true,ordinaryKind:m.kind,tribe:m.tribe,hp:Math.round(b.hp*.9),atk:b.atk*.88,spd:b.spd})}
-const tribeOf=id=>id>=55&&id<=79?Math.floor((id-55)/5):Math.floor((id-25)/6);
+const baseDefs=defs.slice();if(CN)for(const m of CN.trainable){const b=baseDefs.find(d=>d.id===m.ref);defs.push({...b,id:m.id,name:m.name[0],role:m.role,ordinary:true,eliteSpecies:!!m.eliteSpecies,ordinaryKind:m.kind,tribe:m.tribe,hp:Math.round(b.hp*(m.eliteSpecies?.96:.9)),atk:b.atk*(m.eliteSpecies?.94:.88),spd:b.spd})}
+const tribeOf=id=>id>=80&&id<=104?Math.floor((id-80)/5):id>=55&&id<=79?Math.floor((id-55)/5):Math.floor((id-25)/6);
 const ordinaryCooldown={fighter:7,tank:9,mage:8.5,heal:8,support:8.5};
-const skillScale=u=>u.ordinary?1.48:1.65;
-const splashScale=u=>u.ordinary?.30:.45;
-const splashRadius=u=>u.ordinary?100:120;
+const eliteCooldown={fighter:6.5,tank:8.4,mage:7.9,heal:7.4,support:7.9};
+const skillScale=u=>u.eliteSpecies?1.57:u.ordinary?1.48:1.65;
+const splashScale=u=>u.eliteSpecies?.37:u.ordinary?.30:.45;
+const splashRadius=u=>u.eliteSpecies?110:u.ordinary?100:120;
 const defaultParty=[25,27,28,26,29],rosterDefs=[...defs].sort((a,b)=>a.id-b.id);
 const enemies=[
  {id:37,name:'暖焰术士',role:'mage',hp:111,atk:22,range:300,spd:160},
@@ -45,7 +46,7 @@ function addEnergy(u,n){if(u.statBlock)u.energy=clamp(u.energy+n,0,u.statBlock.r
 function basicRecovery(u,skill){if(!u.statBlock||skill)return;const a=u.rootAct||u.barkAct||u.mageAct||u.supportAct||(u.leaf?.kind!=='hover'?u.leaf:null);const kind=a?.kind;if(kind&&!['double','bash','basic','pollen'].includes(kind))return;if(a&&a===u.lastBasicGain)return;if(a)u.lastBasicGain=a;addEnergy(u,u.statBlock.energy==='rage'?(u.role==='tank'?7:8):4)}
 function ccDuration(s,v,kind,sec){if(!v.statBlock)return sec;const prev=v.ccHistory?.[kind],n=prev&&s.time-prev.at<6?Math.min(2,prev.n+1):0;v.ccHistory||(v.ccHistory={});v.ccHistory[kind]={at:s.time,n};return sec*(1-v.statBlock.cc)*[1,.65,.35][n]}
 function configureUnit(d,team,profile){if(!M||!profile)return null;const role=M.roles.find(r=>r.id===d.id)||M.roles.find(r=>r.id===({mage:25,heal:27,fighter:26,tank:29})[d.role]);if(!role)return null;
- const b=M.derive(role,clamp(Math.floor(profile.quality)||0,0,d.ordinary?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0]);return {...b,energy:role.energy,quality:clamp(Math.floor(profile.quality)||0,0,d.ordinary?2:3),roleId:role.id};
+ const b=M.derive(role,clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0]);return {...b,energy:role.energy,quality:clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),roleId:role.id};
 }
 function unit(d,team,i,profile=null){
  const xs=[140,140,190,274,274], ys=[830,1050,1270,945,1170];
@@ -101,7 +102,7 @@ function damage(s,u,v,amount,skill=false,reach=null){
  // Nearby tank absorbs part of damage instead of letting support units take full hits.
  let guard=null,split=0;
  if(v.role!=='tank')guard=nearest(v,s.units.filter(t=>t.team===v.team&&t.role==='tank'&&t.id!==29&&alive(t)&&dist(t,v)<=210));
- if(guard){split=Math.max(1,Math.round(dmg*(guard.ordinary?.30:.38)));const protect=takeDamage(s,guard,split,type);if(guard.team===0)s.stats.guarded+=protect;evt(s,{kind:'shield',x:guard.x,y:guard.y,text:'分担 '+split});}
+ if(guard){split=Math.max(1,Math.round(dmg*(guard.eliteSpecies?.34:guard.ordinary?.30:.38)));const protect=takeDamage(s,guard,split,type);if(guard.team===0)s.stats.guarded+=protect;evt(s,{kind:'shield',x:guard.x,y:guard.y,text:'分担 '+split});}
  const actual=takeDamage(s,v,dmg-split,type);
  if(actual>0)basicRecovery(u,skill);
  if(u.id===27&&(!s.preview||!s.previewStarted))flowerEffect(s,{kind:'fruit',source:u.key,target:v.key,x:u.x,y:u.y,tx:v.x,ty:v.y});
@@ -154,7 +155,7 @@ function start(s){
  if(s.phase!=='deploy'||s.units.some(u=>!deploymentCheck(s,u.key,u,u.team).ok))return false;
  s.phase='run';s.units.forEach(u=>{u.cd=0;u.skillReady=0;u.remoteAnchor={x:u.x,y:u.y};u.microNext=.95+(u.id%5)*.14;u.microTarget=null;u.microCount=0;u.retreating=false;u.intercepting=false;u.pendingHit=null;u.safeTarget=null;u.order=null;if(u.id===28)leafInit(u);if(u.id===30){u.supportAct=null;u.guardReady=0;u.cleanseReady=0;u.flowerReady=0;}if(u.id===29){u.barkAct=null;u.silkCd=0;u.guardCd=0;u.rollCd=0;u.armorStacks=0;u.armorHits=0;u.barkGuard=0;u.silkArmor=0;u.barkGrow=0;}if(u.id===25){u.mageAct=null;u.mageVineCd=0;u.mageBurstCd=2.5;u.mageTreeCd=4.0;u.mageSeedReturn=0;u.mageTreeUsed=false}if(u.id===26){u.rootAct=null;u.chargeCd=0;u.sweepCd=0;u.slamCd=0;u.forestPower=0;u.didSlam=false}});s.log=[];log(s,'自动战斗开始');return true
 }
-function spendSkill(s,u,target=u){u.skillReady=u.ordinary?ordinaryCooldown[u.ordinaryKind]:SKILLS[u.role].cooldown;s.fx.push({role:u.role,team:u.team,id:u.id,name:u.name,source:u.key,target:target.key,x:u.x,y:u.y,tx:target.x,ty:target.y,age:0});if(s.fx.length>10)s.fx.shift();if(u.team===0){s.stats.autoSkills++;s.stats.skillsByRole[u.role]++}}
+function spendSkill(s,u,target=u){u.skillReady=u.eliteSpecies?eliteCooldown[u.ordinaryKind]:u.ordinary?ordinaryCooldown[u.ordinaryKind]:SKILLS[u.role].cooldown;s.fx.push({role:u.role,team:u.team,id:u.id,name:u.name,source:u.key,target:target.key,x:u.x,y:u.y,tx:target.x,ty:target.y,age:0});if(s.fx.length>10)s.fx.shift();if(u.team===0){s.stats.autoSkills++;s.stats.skillsByRole[u.role]++}}
 function rootSkillFx(s,u,v,name,fx=true){s.stats.autoSkills++;s.stats.skillsByRole.fighter++;if(fx&&v){s.fx.push({role:'fighter',team:u.team,id:u.id,name,source:u.key,target:v.key,x:u.x,y:u.y,tx:v.x,ty:v.y,age:0});if(s.fx.length>10)s.fx.shift()}log(s,u.name+' · '+name)}
 function rootHit(s,u,v,amount,reach){
  if(!v||!alive(v)||dist(u,v)>reach){s.stats.meleeMisses++;return false;}
@@ -610,7 +611,7 @@ function resolveOrdinarySupport(s,u,dt,near,allies){
  const needy=allies.filter(v=>v.hp/v.maxhp<.85).sort((a,b)=>a.hp/a.maxhp-b.hp/b.maxhp)[0];
  if(needy&&u.skillReady<=0&&canSpend(u,'generic')){
   if(dist(u,needy)>u.range){approachRemote(u,needy,dt);return}
-  if(u.cd===0&&spendResource(u,'generic')){direction(u,needy.x,needy.y);const amt=Math.round(9+(u.healPower||u.atk)*.48);needy.shield=Math.min(32,needy.shield+amt);u.anim={name:'cast',left:.65,total:.65};spendSkill(s,u,needy);evt(s,{kind:'shield',x:needy.x,y:needy.y,text:'护盾 +'+amt});u.cd=1.65;return}
+  if(u.cd===0&&spendResource(u,'generic')){direction(u,needy.x,needy.y);const amt=Math.round((u.eliteSpecies?11:9)+(u.healPower||u.atk)*(u.eliteSpecies?.55:.48));needy.shield=Math.min(u.eliteSpecies?38:32,needy.shield+amt);u.anim={name:'cast',left:.65,total:.65};spendSkill(s,u,needy);evt(s,{kind:'shield',x:needy.x,y:needy.y,text:'护盾 +'+amt});u.cd=1.65;return}
  }
  if(dist(u,near)>u.range){approachRemote(u,near,dt);return}
  if(u.cd===0){direction(u,near.x,near.y);damage(s,u,near,u.atk*.75,false);u.cd=1.45/(u.statBlock?.attackSpeed||1)}else remoteMicroStep(s,u,dt,near)
@@ -645,7 +646,7 @@ function resolve(s,u,dt){
   if(inRange&&u.cd===0){
    skill=u.skillReady<=0&&inRange.hp/inRange.maxhp<=SKILLS.heal.woundedBelow;
    const greater=skill&&canSpend(u,'greater'),normal=canSpend(u,'heal');
-   if(greater||normal){skill=greater;const cost=skill?'greater':'heal';if(u.ordinary)direction(u,inRange.x,inRange.y);if(heal(s,u,inRange,(u.healPower||u.atk)*(skill?(u.ordinary?1.75:2.1):1),skill)){spendResource(u,cost);u.cd=skill?2.2:1.23;if(skill)spendSkill(s,u,inRange);}}else if(da<=u.range){direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/(u.statBlock?.attackSpeed||1);}
+   if(greater||normal){skill=greater;const cost=skill?'greater':'heal';if(u.ordinary)direction(u,inRange.x,inRange.y);if(heal(s,u,inRange,(u.healPower||u.atk)*(skill?(u.eliteSpecies?1.92:u.ordinary?1.75:2.1):1),skill)){spendResource(u,cost);u.cd=skill?2.2:1.23;if(skill)spendSkill(s,u,inRange);}}else if(da<=u.range){direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/(u.statBlock?.attackSpeed||1);}
    return;
   }
   if(inRange){remoteMicroStep(s,u,dt,inRange);return;}
@@ -669,7 +670,7 @@ function resolve(s,u,dt){
   const protect=danger?.a||nearest(u,squishy);
   if(danger){target=danger.e;if(!u.intercepting){u.intercepting=true;if(u.team===0){s.stats.intercepts++;log(s,u.name+' 拦截并保护 '+danger.a.name)}evt(s,{kind:'shield',x:u.x,y:u.y,text:'保护'})}}
   else u.intercepting=false;
-  if(skill&&u.cd===0&&danger&&protect&&dist(u,protect)<260&&dist(u,danger.e)<240&&spendResource(u,'generic')){u.shield=Math.min(u.ordinary?45:60,u.shield+(u.ordinary?32:42));protect.shield=Math.min(u.ordinary?32:44,protect.shield+(u.ordinary?14:19));spendSkill(s,u,protect);evt(s,{kind:'shield',x:u.x,y:u.y,text:'护盾'});u.cd=.95;log(s,u.name+' 保护队友');return;}skill=false;
+  if(skill&&u.cd===0&&danger&&protect&&dist(u,protect)<260&&dist(u,danger.e)<240&&spendResource(u,'generic')){u.shield=Math.min(u.eliteSpecies?53:u.ordinary?45:60,u.shield+(u.eliteSpecies?37:u.ordinary?32:42));protect.shield=Math.min(u.eliteSpecies?38:u.ordinary?32:44,protect.shield+(u.eliteSpecies?16:u.ordinary?14:19));spendSkill(s,u,protect);evt(s,{kind:'shield',x:u.x,y:u.y,text:'护盾'});u.cd=.95;log(s,u.name+' 保护队友');return;}skill=false;
   // Interpose toward threat, but don't chase across the field away from support.
   if(protect&&dist(u,protect)>195){let e=danger?.e||near,dd=dist(protect,e)||1;move(u,protect.x+(e.x-protect.x)/dd*115,protect.y+(e.y-protect.y)/dd*115,dt,1.14);return;}
  }

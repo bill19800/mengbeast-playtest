@@ -230,3 +230,12 @@
 .ordinaryRoster .ownedBadge{font-size:8px;right:2px;top:2px}
 .ordinaryRoster .mageSkillLink{font-size:10px!important;padding:3px 1px!important;min-height:22px!important;line-height:1.2;margin-top:4px;white-space:nowrap}
 .ordinaryIdle{animation:ordinary-wiggle 1.6s ease-in-out;transform-origin:center 90%}@keyframes ordinary-wiggle{0%,100%{transform:translateY(0)}25%{transform:translateY(-3px) rotate(-2deg)}50%{transform:translateY(0) rotate(2deg)}75%{transform:translateY(-2px) rotate(-1deg)}}
+
+.eliteSpecies .ordinaryHeading{color:#765798}.eliteSpecies .ordinaryHeading span{background:#fff0bf;color:#96671c;border-color:#c7a65a}.nativeHeading span{background:#fff4cd;color:#947331;border-color:#c7a65a}
+
+/* L68: Five Tribes ownership and tribe filters stay visible on narrow phones. */
+.codexFilters{flex-wrap:wrap;overflow:visible}.codexFilters .tab{flex:0 0 auto}
+
+
+/* L68 all map function plates use invisible, accessible building hotspots. */
+#places .building-hotspot{transform:none;min-height:0;min-width:0;padding:0;background:transparent!important;color:transparent;border:0;box-shadow:none;text-shadow:none;border-radius:0;cursor:pointer;touch-action:pan-x}#places .building-hotspot::before,#places .building-hotspot::after{display:none}#places .building-hotspot:focus-visible{background:#fff4c022!important;outline:2px solid #f8e9a5;outline-offset:-2px}#realmStones{z-index:5}

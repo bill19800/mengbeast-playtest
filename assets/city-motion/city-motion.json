@@ -1,0 +1,119 @@
+{
+  "map": [
+    1402,
+    1122
+  ],
+  "layers": [
+    {
+      "name": "dragon-rig-30fps.webp",
+      "rect": [
+        386,
+        310,
+        225,
+        122.34
+      ],
+      "durationMs": 8000,
+      "decodedFrames": 240,
+      "sourceResolution": [
+        450,
+        245
+      ],
+      "headViews": 8,
+      "joints": 45
+    },
+    {
+      "name": "saint-idle-30fps.webp",
+      "rect": [
+        497.418,
+        447.093,
+        72.115,
+        59.011
+      ],
+      "decodedFrames": 138,
+      "durationMs": 6000,
+      "sourceResolution": [
+        144,
+        118
+      ]
+    },
+    {
+      "name": "fox-4direction-run-jump-rest.webp",
+      "rect": [
+        468.933,
+        486.313,
+        136.298,
+        109.746
+      ],
+      "decodedFrames": 223,
+      "durationMs": 12000,
+      "sourceResolution": [
+        273,
+        219
+      ]
+    },
+    {
+      "name": "pink-maple-falling-leaves.webp",
+      "rect": [
+        386.0,
+        441.336,
+        90.865,
+        120.901
+      ],
+      "decodedFrames": 298,
+      "durationMs": 12000,
+      "sourceResolution": [
+        182,
+        242
+      ]
+    },
+    {
+      "name": "roof-leaf-wind.webp",
+      "rect": [
+        104,
+        583,
+        211,
+        114
+      ],
+      "decodedFrames": 120,
+      "durationMs": 4000,
+      "sourceResolution": [
+        422,
+        228
+      ]
+    }
+  ],
+  "spiritShopHotspot": [
+    438,
+    400,
+    177,
+    158
+  ],
+  "leafAnchor": [
+    213.5,
+    687.4
+  ],
+  "notes": "Map-local visual assets, no economy or server changes.",
+  "dragonSchedule": {
+    "intervalMs": 300000,
+    "flightMs": 8000,
+    "restDay": {
+      "name": "dragon-day-rest.png",
+      "rect": [
+        456,
+        361.0,
+        92,
+        49.0
+      ]
+    },
+    "sleepNight": {
+      "name": "dragon-night-sleep.png",
+      "rect": [
+        456,
+        364.5,
+        92,
+        45.5
+      ]
+    },
+    "nightFlight": false
+  }
+}

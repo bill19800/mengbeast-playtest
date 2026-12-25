@@ -33,17 +33,17 @@ const liveText=()=>{document.title=live?T('萌兽实战加点','Live creature bu
 $('modeSwitch').onclick=()=>{if(live){live=false;q=0;level=1;alloc=[0,0,0,0,0,0]}else{data=loadData();if(!M.roles.some(v=>data.owned.includes(v.id)))return;live=true;if(!data.owned.includes(r.id))r=M.roles.find(v=>data.owned.includes(v.id));readBuild()}$('saveNotice').textContent='';liveText();render()};
 $('saveBuild').onclick=()=>{if(!live)return;const nd=loadData();if(!C.assignPoints(nd,r.id,alloc)){$('saveNotice').textContent=T('无法保存，请重新打开角色。','Unable to save. Reopen the creature.','保存できません。再表示してください。','저장 불가. 다시 여세요.');return}try{localStorage.setItem(KEY,JSON.stringify(nd));data=nd;$('saveNotice').textContent=T('已保存，下一场战斗生效。','Saved for the next battle.','保存済み・次の戦闘に反映。','저장 완료 · 다음 전투 적용.')}catch{$('saveNotice').textContent=T('保存失败','Save failed','保存失敗','저장 실패')}};
 
-const pics=Object.fromEntries(M.roles.map(r=>[r.id,'assets/portraits/'+r.id+'.png?v=67']));
-for(const v of M.qualities){const b=document.createElement('button');b.textContent=L(v.name);b.style.setProperty('--q',v.col);b.dataset.quality=v.id;b.onclick=()=>{if(live||(r.ordinary&&v.id===3))return;q=v.id;alloc=[0,0,0,0,0,0];render()};$('qualities').append(b)}
-$('role').onchange=e=>{r=M.roles.find(x=>x.id===Number(e.target.value));alloc=[0,0,0,0,0,0];if(live)readBuild();else if(r.ordinary&&q>2)q=2;$('saveNotice').textContent='';render()};
+const pics=Object.fromEntries(M.roles.map(r=>[r.id,'assets/portraits/'+r.id+'.png?v=68']));
+for(const v of M.qualities){const b=document.createElement('button');b.textContent=L(v.name);b.style.setProperty('--q',v.col);b.dataset.quality=v.id;b.onclick=()=>{if(live||(v.id<C.qualityMin(r.id)||v.id>C.qualityMax(r.id)))return;q=v.id;alloc=[0,0,0,0,0,0];render()};$('qualities').append(b)}
+$('role').onchange=e=>{r=M.roles.find(x=>x.id===Number(e.target.value));alloc=[0,0,0,0,0,0];if(live)readBuild();else q=Math.max(C.qualityMin(r.id),Math.min(C.qualityMax(r.id),q));$('saveNotice').textContent='';render()};
 function setLevel(n){if(live)return;level=Math.max(1,Math.min(50,Math.floor(Number(n))||1));let b=M.budget(q,level);if(alloc.reduce((a,b)=>a+b,0)>b.free)alloc=[0,0,0,0,0,0];render()}
 $('level').oninput=e=>setLevel(e.target.value);$('levelNumber').onchange=e=>setLevel(e.target.value);
 $('recommend').onclick=()=>{alloc=M.apportion(r.recommend,M.budget(q,level).free);render()};$('reset').onclick=()=>{alloc=[0,0,0,0,0,0];render()};
 function pct(x){return (x*100).toFixed(1)+'%'}
 function metric(label,val,delta){const div=document.createElement('div');div.className='metric';div.innerHTML='<span>'+label+'</span><b>'+val+'</b><small>'+(delta&&delta!=='0'?'＋'+delta:'&nbsp;')+'</small>';return div}
 function render(){
- if(r.ordinary&&q>2)q=2;const d=M.derive(r,q,level,alloc),base=M.derive(r,q,level);$('portrait').src=pics[r.id];$('portrait').alt=L(r.name);$('idea').textContent=L(r.idea);$('level').value=level;$('levelNumber').value=level;
- for(const b of $('qualities').children){b.setAttribute('aria-pressed',String(Number(b.dataset.quality)===q));b.disabled=live||(r.ordinary&&Number(b.dataset.quality)===3)}
+ q=Math.max(C.qualityMin(r.id),Math.min(C.qualityMax(r.id),q));const d=M.derive(r,q,level,alloc),base=M.derive(r,q,level);$('portrait').src=pics[r.id];$('portrait').alt=L(r.name);$('idea').textContent=L(r.idea);$('level').value=level;$('levelNumber').value=level;
+ for(const b of $('qualities').children){b.setAttribute('aria-pressed',String(Number(b.dataset.quality)===q));b.disabled=live||(Number(b.dataset.quality)<C.qualityMin(r.id)||Number(b.dataset.quality)>C.qualityMax(r.id))}
  for(const k of ['total','fixed','free','remaining'])$(k).textContent=d[k];
  $('attrRows').replaceChildren(...M.attrs.map((a,i)=>{let row=document.createElement('div');row.className='attribute';let ratio=Math.min(100,d.raw[i]/d.total*100),added=d.raw[i]?d.alloc[i]/d.raw[i]*100:0;
  row.innerHTML='<div><div class="attrName">'+a.icon+' '+L(a.name)+'</div><div class="attrText">'+L(a.desc)+'</div><div class="attrBar"><i style="width:'+ratio+'%"><b style="width:'+added+'%"></b></i></div></div><div class="stepper"><button aria-label="'+L(a.name)+' −" '+(alloc[i]===0?'disabled':'')+'>−</button><div><strong>'+d.raw[i]+'</strong><small>'+d.fix[i]+' + '+d.alloc[i]+'</small></div><button aria-label="'+L(a.name)+' +" '+(d.remaining===0?'disabled':'')+'>＋</button></div>';

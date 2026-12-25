@@ -1,0 +1,53 @@
+
+#cityMotionLayer{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.city-motion-sprite{position:absolute;pointer-events:none;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none}
+.city-motion-sprite[hidden]{display:none!important}
+#cityMapleAmbient{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#spiritDragonRest{transform-origin:50% 100%;transition:opacity .18s ease}
+#spiritDragonRest.sleeping{animation:dragonSleep 3.8s ease-in-out infinite}
+#spiritDragonRest.taking-off{opacity:.25}
+@keyframes dragonSleep{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.018)}}
+#spiritDragonFlight.flying{animation:dragonAppear .2s ease both}
+@keyframes dragonAppear{from{opacity:.6}to{opacity:1}}
+#spiritShopHotspot{position:absolute;z-index:4;pointer-events:auto;touch-action:pan-x;cursor:pointer;display:block;border:0;background:transparent;box-shadow:none;padding:0;clip-path:polygon(50% 0,58% 8%,62% 15%,77% 22%,96% 29%,100% 43%,94% 53%,91% 77%,99% 91%,100% 97%,78% 98%,63% 94%,44% 99%,17% 100%,6% 93%,8% 78%,4% 63%,2% 51%,0 42%,4% 29%,25% 23%,40% 12%,44% 3%)}
+#spiritShopHotspot:focus-visible{background:#fff4c022;outline:2px solid #f8e9a5;outline-offset:-2px}
+#spiritNightGlow{position:absolute;z-index:3;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at 11% 18%,#ffc56855,transparent 32%),radial-gradient(ellipse at 56% 43%,#ffd48122,transparent 48%);mix-blend-mode:screen}
+#world.night #spiritNightGlow{opacity:.8}
+#spiritShopDialog{max-width:min(88vw,400px);width:100%;padding:22px;border:1.5px solid #c5ad71;border-radius:14px;background:#f6ead1;color:#625137;font:600 14px system-ui;text-align:center;box-shadow:0 8px 30px #27352a80}
+#spiritShopDialog::backdrop{background:#26382d70}
+#spiritShopDialog h2{font-size:23px;margin:0 0 8px;color:#66583e}
+#spiritShopDialog p{line-height:1.6}
+#spiritShopDialog button{cursor:pointer;background:#657b4f;color:#fff4cf;border:1px solid #536943;border-radius:7px;padding:9px 24px;font-weight:800}
+.spiritShopIllustration img{width:min(100%,200px);height:auto}
+#head .headActions #musicToggle,#head .headActions #dayToggle{position:relative;flex:none;width:42px;height:42px;min-width:42px;min-height:42px;border:0!important;border-radius:0!important;background:transparent!important;color:transparent!important;font-size:0!important;box-shadow:none!important;text-shadow:none!important;padding:0;filter:none;overflow:visible;transition:transform .15s}
+#head .headActions #musicToggle::before,#head .headActions #dayToggle::before{content:"";position:absolute;inset:3px;display:block;background-repeat:no-repeat;background-position:center;background-size:contain;filter:drop-shadow(0 2px 2px #292216a0);pointer-events:none}
+#head .headActions #musicToggle::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x2%3D%22.4%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff6cb%22%2F%3E%3Cstop%20offset%3D%22.40%22%20stop-color%3D%22%23f9d77f%22%2F%3E%3Cstop%20offset%3D%22.8%22%20stop-color%3D%22%23b8792c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23785222%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M20%2014v19c-1-2-4-3-7-2-5%201-8%205-7%208s5%204%2010%203c5-2%208-5%208-9V19l14-4v13c-2-1-4-2-7-1-5%201-8%205-7%208s5%204%2010%202c5-1%208-5%208-8V7L20%2014z%22%20fill%3D%22%23674d2b%22%20transform%3D%22translate(1%202)%22%2F%3E%3Cpath%20d%3D%22M20%2014v19c-1-2-4-3-7-2-5%201-8%205-7%208s5%204%2010%203c5-2%208-5%208-9V19l14-4v13c-2-1-4-2-7-1-5%201-8%205-7%208s5%204%2010%202c5-1%208-5%208-8V7L20%2014z%22%20fill%3D%22url(%23a)%22%20stroke%3D%22%23ffefb0%22%20stroke-width%3D%22.7%22%2F%3E%3Cpath%20d%3D%22M22%2015l18-5M8%2036q4-3%207-2%22%20stroke%3D%22%23fff3c2%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E")}
+#head .headActions #musicToggle[aria-pressed="false"]::before{filter:grayscale(.88) brightness(.75) drop-shadow(0 2px 2px #292216a0)}
+#head .headActions #dayToggle::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22s%22%20cx%3D%22.35%22%20cy%3D%22.25%22%20r%3D%22.8%22%3E%3Cstop%20stop-color%3D%22%23fffbd8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23ffdb73%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c47c2b%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%22%23875b24%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M24%203l3.8%207.5%207.7-2.7-.7%208.2%208%202.3-5.2%206.5%205.2%206.7-8%202.4.7%208.5-7.7-3-3.8%207.5-3.8-7.5-7.7%203%20.7-8.5-8-2.4%205.2-6.7-5.2-6.5%208-2.3-.7-8.2%207.7%202.7z%22%20fill%3D%22%23d99b42%22%20transform%3D%22translate(0%201)%22%2F%3E%3Cpath%20d%3D%22M24%203l3.8%207.5%207.7-2.7-.7%208.2%208%202.3-5.2%206.5%205.2%206.7-8%202.4.7%208.5-7.7-3-3.8%207.5-3.8-7.5-7.7%203%20.7-8.5-8-2.4%205.2-6.7-5.2-6.5%208-2.3-.7-8.2%207.7%202.7z%22%20fill%3D%22url(%23s)%22%20stroke%3D%22%23ffe4a0%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2212%22%20fill%3D%22url(%23s)%22%20stroke%3D%22%23f6be55%22%2F%3E%3Cpath%20d%3D%22M17%2019q3-5%208-4%22%20stroke%3D%22%23fffbea%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#head .headActions #dayToggle[aria-pressed="true"]::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x2%3D%22.7%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fffce8%22%2F%3E%3Cstop%20offset%3D%22.42%22%20stop-color%3D%22%23f2dba5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a98552%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M31%203C11-1%202%2014%207%2029c5%2015%2021%2020%2033%209C23%2040%2015%2019%2031%203z%22%20fill%3D%22%23614f36%22%20transform%3D%22translate(1%202)%22%2F%3E%3Cpath%20d%3D%22M31%203C11-1%202%2014%207%2029c5%2015%2021%2020%2033%209C23%2040%2015%2019%2031%203z%22%20fill%3D%22url(%23m)%22%20stroke%3D%22%23fff2cf%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M20%206C9%2011%208%2020%2012%2027%22%20stroke%3D%22%23fffbe1%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M37%206l1.4%203.6L42%2011l-3.6%201.4L37%2016l-1.4-3.6L32%2011l3.6-1.4z%22%20fill%3D%22%23fff0ba%22%2F%3E%3C%2Fsvg%3E")}
+#head .headActions #musicToggle:active,#head .headActions #dayToggle:active{transform:scale(.9)}
+#head .headActions #musicToggle:focus-visible,#head .headActions #dayToggle:focus-visible{outline:2px solid #e5ce88;outline-offset:0}
+@media(prefers-reduced-motion:reduce){#spiritDragonRest.sleeping,#spiritDragonFlight.flying{animation:none}}
+
+
+/* Orb HUD hit priority: map children cannot rise over the HUD. */
+#view{position:relative;z-index:0;isolation:isolate}
+#profileButton.brand{position:relative;pointer-events:auto;isolation:isolate}
+
+
+/* Fire & Rock equipment store clerk and building-only transparent hit area. */
+#equipmentClerk{position:absolute;overflow:hidden;pointer-events:none;z-index:1;clip-path:inset(0 0 0 0)}
+#equipmentClerk img{width:100%;height:auto;display:block;transform-origin:center bottom;animation:equipmentClerkBreath 3.2s ease-in-out infinite}
+@keyframes equipmentClerkBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.022)}}
+#equipmentShopHotspot{position:absolute;z-index:4;pointer-events:auto;touch-action:pan-x;cursor:pointer;border:0;background:transparent;box-shadow:none;padding:0;clip-path:polygon(60% 0,73% 2%,80% 11%,78% 21%,88% 27%,96% 37%,99% 47%,94% 59%,94% 79%,86% 88%,72% 96%,56% 99%,39% 95%,25% 90%,13% 86%,10% 77%,12% 60%,4% 55%,0% 48%,6% 37%,17% 30%,29% 19%,44% 10%)}
+#equipmentShopHotspot:focus-visible{background:#fff4c022;outline:2px solid #f8e9a5;outline-offset:-2px}
+#equipmentShopDialog{max-width:min(88vw,400px);width:100%;padding:22px;border:1.5px solid #c5ad71;border-radius:14px;background:#f6ead1;color:#625137;font:600 14px system-ui;text-align:center;box-shadow:0 8px 30px #27352a80}
+#equipmentShopDialog::backdrop{background:#26382d70}
+#equipmentShopDialog h2{font-size:23px;margin:0 0 8px;color:#66583e}
+#equipmentShopDialog p{line-height:1.6}
+#equipmentShopDialog button{cursor:pointer;background:#657b4f;color:#fff4cf;border:1px solid #536943;border-radius:7px;padding:9px 24px;font-weight:800}
+#equipmentShopDialog .equipmentShopPortrait{display:flex;flex-direction:column;align-items:center;gap:4px}
+#equipmentShopDialog .equipmentShopPortrait img{width:135px;height:135px;object-fit:contain}
+#equipmentShopDialog .equipmentShopPortrait small{color:#92765b}
+@media(prefers-reduced-motion:reduce){#equipmentClerk img{animation:none}}
+

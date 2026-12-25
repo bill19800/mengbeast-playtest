@@ -20,4 +20,20 @@ if(activeId===25&&has)for(let j=0;j<3;j++)seed(t,j,true);
 for(let j=0;j<10;j++){let a=t*.55+j*2.4,r=56+j%3*11;ctx.globalAlpha=.15+.25*Math.sin(t*1.5+j)**2;oval(S/2+Math.cos(a)*r,S/2+Math.sin(a)*r,1+j%2*.4,1+j%2*.4,'#fff4c1')}ctx.globalAlpha=1;
 }
 function update(id){const host=document.getElementById('headAvatar');if(!host)return;if(!canvas){host.style.cssText='';canvas=document.createElement('canvas');canvas.className='orbCreature';canvas.width=canvas.height=S;canvas.setAttribute('aria-hidden','true');host.replaceChildren(canvas);ctx=canvas.getContext('2d');raf=requestAnimationFrame(tick)}if(id===activeId)return;activeId=id||null;start=performance.now();last=-1;images=[];fallback=null;ctx.clearRect(0,0,S,S);if(!id)return;let tag=++serial;frame('portraits/'+id+'.png').then(v=>{if(tag===serial)fallback=v});poses(id).then(v=>{if(tag===serial)images=v})}
+
+// Safety net for real taps landing on the map through the visible profile orb.
+// A capture listener wins before any map button's click handler; normal orb clicks are untouched.
+let orbPointer=null;
+function visible(el){return !!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none'}
+function orbHit(x,y,button){const avatar=document.getElementById('headAvatar');const el=visible(avatar)?avatar:button,r=el.getBoundingClientRect();if(!r.width||!r.height)return false;return ((x-r.left-r.width/2)/(r.width/2))**2+((y-r.top-r.height/2)/(r.height/2))**2<=1}
+function mapAvailable(){const view=document.getElementById('view');return visible(view)&&!window.Journey?.isOpen()&&!window.Journey?.isFighting()&&![...document.querySelectorAll('dialog[open],[aria-modal="true"],#drawer,#journeyPage')].some(visible)}
+window.addEventListener('pointerdown',e=>{if(e.isTrusted&&e.isPrimary!==false){orbPointer={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false}}},{capture:true,passive:true});
+window.addEventListener('pointermove',e=>{if(orbPointer&&orbPointer.id===e.pointerId&&Math.hypot(e.clientX-orbPointer.x,e.clientY-orbPointer.y)>10)orbPointer.moved=true},{capture:true,passive:true});
+window.addEventListener('pointerup',e=>{if(orbPointer&&orbPointer.id===e.pointerId&&Math.hypot(e.clientX-orbPointer.x,e.clientY-orbPointer.y)>10)orbPointer.moved=true},{capture:true,passive:true});
+window.addEventListener('pointercancel',e=>{if(orbPointer&&orbPointer.id===e.pointerId)orbPointer.moved=true},{capture:true,passive:true});
+window.addEventListener('click',e=>{if(!e.isTrusted||e.button!==0)return;const pointer=orbPointer;orbPointer=null;const button=document.getElementById('profileButton'),view=document.getElementById('view');if(!visible(button)||button.disabled||button.contains(e.target)||!view?.contains(e.target)||!mapAvailable()||!orbHit(e.clientX,e.clientY,button))return;
+if(pointer&&performance.now()-pointer.t<1800&&(pointer.moved||!orbHit(pointer.x,pointer.y,button)))return;
+e.preventDefault();e.stopImmediatePropagation();button.click()
+},{capture:true});
+
 g.OrbProfile={update};})(window);
