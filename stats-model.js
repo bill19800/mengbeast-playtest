@@ -22,6 +22,15 @@ const roles=[
  {id:29,name:['树皮守护者','Bark Guardian','樹皮の守護者','나무껍질 수호자'],role:['肉盾','Tank','盾役','탱커'],points:[14,6,27,3,24,6],recommend:[0,0,10,0,8,2],hp0:125,energy:'rage',primary:'def',skills:[['树皮撞击','Bark Bash','樹皮体当たり','나무껍질 강타',0,0],['护林之丝','Forest Silk','守林の糸','숲 수호 실',25,12],['缩身成盾','Bark Bulwark','樹皮の盾','나무껍질 방패',18,8.5],['滚木冲锋','Rolling Log','丸太突進','통나무 돌진',16,7.5]],idea:['吸引攻击、护住后排、承担伤害','Taunt, protect allies, absorb damage','挑発・後衛保護・ダメージ肩代わり','도발·후열 보호·피해 흡수']},
  {id:30,name:['花叶守护灵','Petal Guardian','花葉の守護霊','꽃잎 수호령'],role:['辅助','Support','補助','지원'],points:[4,10,12,23,15,16],recommend:[0,1,3,7,3,6],hp0:45,energy:'spirit',primary:'wil',skills:[['花粉攻击','Pollen Orb','花粉攻撃','꽃가루 공격',0,0],['金叶庇护','Golden Leaf Guard','金葉の加護','황금 잎 보호',14,8],['净露花粉','Cleansing Dew','清露花粉','정화 이슬',22,10],['花叶同心','Petal Communion','花葉同心','꽃잎의 마음',52,18]],idea:['护盾、净化、持续治疗','Shield, cleanse, heal over time','盾・浄化・継続回復','보호막·정화·지속 치유']}
 ];
+const CN=g.CreatureNames||(typeof module!=='undefined'?require('./creature-names.js'):null);
+const coreRoles=roles.slice();
+const shared={
+fighter:{role:['战士','Warrior','戦士','전사'],skills:[['轻撞','Light bump','軽い体当たり','가벼운 충돌',0,0],['蓄力撞击','Charged bump','溜め体当たり','충전 충돌',18,7]]},
+tank:{role:['肉盾','Tank','盾役','탱커'],skills:[['守卫撞击','Guard bump','守りの体当たり','수호 충돌',0,0],['小型护盾','Small shield','小さな盾','작은 보호막',18,9]]},
+mage:{role:['法师','Mage','魔法使い','마법사'],skills:[['元素轻击','Element shot','属性弾','속성 탄',0,0],['小型元素爆裂','Lesser burst','小さな属性爆発','작은 속성 폭발',18,8.5]]},
+heal:{role:['治疗','Healer','治療','치유'],skills:[['治愈微光','Lesser heal','小さな回復','가벼운 치유',10,1.23],['集中疗愈','Focused heal','集中回復','집중 회복',36,8]]},
+support:{role:['辅助','Support','補助','지원'],skills:[['念力轻击','Spirit shot','念力弾','염력 탄',0,0],['微光守护','Lesser ward','小さな加護','작은 수호',18,8.5]]}};
+if(CN)for(const d of CN.ordinary){const base=coreRoles.find(r=>r.id===d.ref),spec=shared[d.kind];roles.push({...base,id:d.id,name:d.name,role:spec.role,skills:spec.skills,ordinary:true,ordinaryKind:d.kind,idea:['普通怪：最高精英，基础能力和技能低于同级传说；可通过阵容配合发挥作用。','Ordinary creature: Elite cap, weaker than equal-level Legendary; useful in team roles.','普通怪は精鋭上限。伝説より弱いが連携を活用。','일반 몬스터는 정예 상한. 전설보다 약하지만 조합으로 활용.']})}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function apportion(weights,total){
  const sum=weights.reduce((a,b)=>a+b,0);const exact=weights.map(w=>w*total/sum),out=exact.map(Math.floor);let left=total-out.reduce((a,b)=>a+b,0);const order=exact.map((v,i)=>[i,v-out[i],weights[i]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0]-b[0]);for(let i=0;i<left;i++)out[order[i][0]]++;return out
@@ -36,16 +45,18 @@ function fixedAllocation(role,total){
 function budget(quality,level){const q=qualities[quality],L=clamp(Math.floor(level)||1,1,50);return {fixed:q.fixed+3*(L-1),free:q.free+2*(L-1),total:q.fixed+q.free+5*(L-1),level:L}}
 function effective(x,budget){const a=.35*budget,b=.15*budget;return Math.min(x,a)+.70*Math.min(Math.max(0,x-a),b)+.35*Math.max(0,x-a-b)}
 function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
- const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
+ quality=role.ordinary?Math.min(2,quality):quality;const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
  if(used>bd.free)throw new RangeError('points exceed budget');
  const raw=fix.map((v,i)=>v+alloc[i]),eff=raw.map(x=>effective(x,bd.total)),[str,agi,def,spi,vit,wil]=eff,L=bd.level;
- return {...bd,fix,raw,alloc,eff,used,remaining:bd.free-used,hp:Math.round(role.hp0+4*vit+1.6*(L-1)),
+ const result={...bd,fix,raw,alloc,eff,used,remaining:bd.free-used,hp:Math.round(role.hp0+4*vit+1.6*(L-1)),
  patk:+(9+.44*str+.30*(L-1)).toFixed(1),matk:+(8+.47*spi+.30*(L-1)).toFixed(1),heal:+(8+.43*spi+.26*(L-1)).toFixed(1),
  pdr:Math.min(.60,def/(def+65+1.2*(L-1))),mdr:Math.min(.55,wil/(wil+90+1.3*(L-1))),
  cc:Math.min(.45,wil/(wil+110+1.5*(L-1))),evade:Math.min(.14,.025+.0015*agi),
  movement:clamp(1+(agi-12)/(100+2*L),.88,1.25),attackSpeed:1/Math.max(.80,1-.0028*agi),
  spirit:Math.round(75+.8*spi+.25*wil),regen:+(4+.035*wil).toFixed(2),
- resourceMax:role.energy==='rage'?100:Math.round(75+.8*spi+.25*wil),resourceStart:role.energy==='rage'?20:Math.round(.7*(75+.8*spi+.25*wil))}
+ resourceMax:role.energy==='rage'?100:Math.round(75+.8*spi+.25*wil),resourceStart:role.energy==='rage'?20:Math.round(.7*(75+.8*spi+.25*wil))};
+ if(role.ordinary){result.hp=Math.round(result.hp*.90);for(const k of ['patk','matk','heal'])result[k]=+(result[k]*.88).toFixed(1);for(const k of ['pdr','mdr','cc','evade'])result[k]*=.90;result.movement*=.97;result.attackSpeed*=.97;result.regen=+(result.regen*.88).toFixed(2);for(const k of ['spirit','resourceMax','resourceStart'])result[k]=Math.max(1,Math.round(result[k]*.95));}
+ return result
 }
 const api={attrs,qualities,roles,apportion,fixedAllocation,budget,effective,derive};if(typeof module!=='undefined')module.exports=api;else g.StatsLab=api;
 })(globalThis);
