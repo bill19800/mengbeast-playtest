@@ -1,7 +1,7 @@
 (function(){'use strict';
 const page=$('journeyPage'),arena=$('journeyArena'),nodes=$('journeyNodes');
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=64';
+const BATTLE_URL='battle.html?v=65';
 const RETURN_KEY='starseed.journey.returnStage';
 const points=[[51,70.8],[46,67.8],[42,64.8],[55,62.6],[64,59.9],[57,57.2],[43,55.1],[30,52.6],[24,49.9],[37,47.8],[54,45.5],[65,42.3],[59,38.7],[43,36.1],[37,33.5],[49,31.3],[64,28.6],[55,25.2],[38,22.1],[53,18.8]];
 const L={
@@ -43,7 +43,7 @@ function returnFromBattle(){
  window.GameMusic?.leaveBattle();
  // Reload the city from the battle's authoritative saved results; never
  // overwrite rewards with the suspended city state.
- location.replace('./index.html?v=64#journey');
+ location.replace('./index.html?v=65#journey');
 }
 window.addEventListener('popstate',()=>{if(battleFrame)returnFromBattle()});
 function restoreJourney(){try{data=C.normalize(JSON.parse(localStorage.getItem('mengbeast-city-v2-state')||'null'));header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=Math.min(20,data.stageCleared+1,n);render()}

@@ -2,20 +2,30 @@
 const VERSION=2, ALL=Array.from({length:30},(_,i)=>i+25), GEMS=[{id:'ruby',price:30},{id:'jade',price:30},{id:'pearl',price:30},{id:'amber',price:50},{id:'amethyst',price:50}];
 function fresh(){return {v:VERSION,trialGift20261225:false,birth:null,coins:120,exchangePoints:0,specialPoints:0,xp:0,wins:0,owned:ALL.slice(0,6),appearance:25,qualities:{},builds:{},stageCleared:0,daily:{day:dayKey(),wins:0,search:0,hatch:0,idle:0,claimed:[]},questClaims:[],eggs:{normal:0,rare:0,legendary:0},incubation:{},gems:{},idleSince:0,searches:0,rareFound:0}}
 function normalize(x){if(!x||x.v!==VERSION)return fresh();const d=fresh();d.trialGift20261225=x.trialGift20261225===true;for(const k of ['coins','exchangePoints','specialPoints','xp','wins','searches','rareFound','idleSince'])if(Number.isFinite(x[k])&&x[k]>=0)d[k]=Math.floor(x[k]);if(Array.isArray(x.owned))d.owned=[...new Set(x.owned.filter(n=>ALL.includes(n)))];for(const id of d.owned){const v=x.qualities?.[id];if(['common','fine','elite','legendary'].includes(v))d.qualities[id]=v}for(const id of d.owned){const b=x.builds?.[id];if(b&&typeof b==='object'){const xp=Math.max(0,Math.min(4900,Math.floor(Number(b.xp)||0))),q=qualityIndex(d,id),level=Math.min(50,1+Math.floor(xp/100)),a=validAlloc(b.alloc,20+q*2+2*(level-1));d.builds[id]={xp,alloc:a}}}d.appearance=d.owned.includes(x.appearance)?x.appearance:(d.owned[0]||null);d.stageCleared=Number.isFinite(x.stageCleared)?Math.max(0,Math.min(20,Math.floor(x.stageCleared))):0;for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.eggs?.[k])&&x.eggs[k]>=0)d.eggs[k]=Math.floor(x.eggs[k]);for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.incubation?.[k])&&x.incubation[k]>0)d.incubation[k]=Math.floor(x.incubation[k]);for(const gem of GEMS)if(Number.isFinite(x.gems?.[gem.id])&&x.gems[gem.id]>=0)d.gems[gem.id]=Math.floor(x.gems[gem.id]);if(x.daily?.day===dayKey()){for(const k of ['wins','search','hatch','idle'])if(Number.isFinite(x.daily[k])&&x.daily[k]>=0)d.daily[k]=Math.floor(x.daily[k]);if(Array.isArray(x.daily.claimed))d.daily.claimed=[...new Set(x.daily.claimed.filter(k=>QUESTS.some(q=>q.daily&&q.id===k)))]}
- if(x.birth&&x.birth.status==='pending')d.birth={status:'pending'};
+ if(x.birth&&x.birth.status==='pending')d.birth={status:'pending',mode:x.birth.mode==='welcome'?'welcome':'new'};
  else if(x.birth&&['revealed','complete'].includes(x.birth.status)&&Number.isInteger(x.birth.tribe)&&x.birth.tribe>=0&&x.birth.tribe<5){
-  const b=x.birth,base=25+6*b.tribe,team=[b.legend,...(Array.isArray(b.companions)?b.companions:[])];
-  if(team.length===5&&new Set(team).size===5&&team.every(id=>Number.isInteger(id)&&id>=base&&id<base+6&&d.owned.includes(id))&&d.qualities[b.legend]==='legendary')d.birth={status:b.status,tribe:b.tribe,legend:b.legend,companions:team.slice(1)};
+  const b=x.birth,base=25+6*b.tribe,team=[b.legend,...(Array.isArray(b.companions)?b.companions:[])],mode=b.mode==='welcome'?'welcome':'new',size=mode==='welcome'?1:5;
+  if(team.length===size&&new Set(team).size===size&&team.every(id=>Number.isInteger(id)&&id>=base&&id<base+6&&d.owned.includes(id))&&d.qualities[b.legend]==='legendary')d.birth={status:b.status,mode,tribe:b.tribe,legend:b.legend,companions:team.slice(1),extraEgg:b.extraEgg===true&&mode==='welcome'};
  }
  if(Array.isArray(x.questClaims))d.questClaims=[...new Set(x.questClaims.filter(k=>QUESTS.some(q=>!q.daily&&q.id===k)))];return d}
-// Only a brand-new, explicitly pending local save can receive the birth gift.
+// Pending local saves receive exactly one birth or returning-player gift.
 function grantBirth(d,tribe,rng=Math.random){
  if(d.birth?.status!=='pending'||!Number.isInteger(tribe)||tribe<0||tribe>=5)return null;
- const base=25+tribe*6,pool=Array.from({length:6},(_,i)=>base+i);
- function take(){return pool.splice(Math.max(0,Math.min(pool.length-1,Math.floor(rng()*pool.length))),1)[0]}
+ const base=25+tribe*6,pool=Array.from({length:6},(_,i)=>base+i),mode=d.birth.mode==='welcome'?'welcome':'new';
+ const index=list=>Math.max(0,Math.min(list.length-1,Math.floor(rng()*list.length)));
+ if(mode==='welcome'){
+  // Never replace a returning player's collection, level, points, team or appearance.
+  // Prefer a new Legendary (new creature or upgrade); if this tribe is already
+  // entirely Legendary, award one Legendary egg instead of downgrading or faking a new pet.
+  const candidates=pool.filter(id=>!d.owned.includes(id)||d.qualities[id]!=='legendary');
+  const extraEgg=candidates.length===0,choices=extraEgg?pool:candidates,legend=choices[index(choices)];
+  if(extraEgg)d.eggs.legendary++;else{if(!d.owned.includes(legend))d.owned.push(legend);d.qualities[legend]='legendary'}
+  d.birth={status:'revealed',mode,tribe,legend,companions:[],extraEgg};return d.birth;
+ }
+ function take(){return pool.splice(index(pool),1)[0]}
  const legend=take(),companions=Array.from({length:4},()=>take());
  d.owned=[legend,...companions];d.qualities={[legend]:'legendary'};for(const id of companions)d.qualities[id]='common';d.builds={};d.appearance=legend;
- d.birth={status:'revealed',tribe,legend,companions};return d.birth;
+ d.birth={status:'revealed',mode,tribe,legend,companions,extraEgg:false};return d.birth;
 }
 function finishBirth(d){if(d.birth?.status!=='revealed')return false;d.birth.status='complete';return true}
 function applyTrialGift(d){if(d.trialGift20261225)return false;d.exchangePoints+=10000;d.eggs.legendary+=1000;d.trialGift20261225=true;return true}
