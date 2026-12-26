@@ -14,36 +14,38 @@ function createDragonClock(start=0){let mode='day-rest',next=start,end=0;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createDragonClock,DAY_INTERVAL,FLIGHT_MS};return}
 const world=document.getElementById('world'),view=document.getElementById('view');if(!world||!view)return;
-const W=1402,H=1122,asset='assets/city-motion/',clock=createDragonClock(performance.now()),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const W=1402,H=1122,asset='assets/city-motion/',reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const layer=document.createElement('div');layer.id='cityMotionLayer';layer.setAttribute('aria-hidden','true');world.insertBefore(layer,document.getElementById('nightShade'));
 function rect(el,r){el.style.left=(r[0]/W*100)+'%';el.style.top=(r[1]/H*100)+'%';el.style.width=(r[2]/W*100)+'%';el.style.height=(r[3]/H*100)+'%'}
 function sprite(id,r,src){const im=document.createElement('img');im.id=id;im.className='city-motion-sprite';im.alt='';im.draggable=false;im.decoding='async';rect(im,r);if(src)im.dataset.deferredSrc=asset+src+'?v=69';layer.append(im);return im}
-const restDay=[456,361,92,49],restNight=[456,364.5,92,45.5],rest=sprite('spiritDragonRest',restDay,'dragon-day-rest.png'),flight=sprite('spiritDragonFlight',[386,310,225,122.34]);flight.hidden=true;
-const saint=sprite('spiritSaint',[497.418,447.093,72.115,59.011],'saint-idle-30fps.webp');
 const fox=sprite('spiritFox',[468.933,486.313,136.298,109.746],'fox-4direction-run-jump-rest.webp');
 const maple=sprite('spiritMaple',[386,441.336,90.865,120.901],'pink-maple-falling-leaves.webp');
 const leaf=sprite('eggRoofSprout',[104,583,211,114],'roof-leaf-wind.webp');
-const flightPath=asset+'dragon-rig-30fps.webp?v=69';let flightBlob=null,loading=null,url=null,visual='day-rest',generation=0;
-function preload(){if(flightBlob)return Promise.resolve(flightBlob);if(!loading)loading=fetch(flightPath).then(r=>{if(!r.ok)throw Error('dragon asset '+r.status);return r.blob()}).then(b=>flightBlob=b).catch(()=>null).finally(()=>loading=null);return loading}
-// No speculative dragon flight download before the city land has loaded.
-function cancelFlight(){generation++;flight.hidden=true;flight.classList.remove('flying');flight.removeAttribute('src');if(url){URL.revokeObjectURL(url);url=null}}
-function showRest(night){cancelFlight();rect(rest,night?restNight:restDay);rest.src=asset+(night?'dragon-night-sleep.png':'dragon-day-rest.png')+'?v=69';rest.hidden=false;rest.classList.toggle('sleeping',night);rest.classList.remove('taking-off')}
-async function showFlight(){const token=++generation;rest.classList.add('taking-off');const blob=await preload();if(token!==generation||visual!=='flight')return;if(url)URL.revokeObjectURL(url);url=blob?URL.createObjectURL(blob):null;flight.src=url||flightPath;flight.hidden=false;flight.classList.add('flying');rest.hidden=true;rest.classList.remove('taking-off')}
-let baseReady=false,overlayIndex=0,overlayTimer=0;const overlaySprites=[saint,leaf,fox,maple];
+let baseReady=false,overlayIndex=0,overlayTimer=0;const overlaySprites=[leaf,fox,maple];
 function queueOverlay(){if(overlayTimer||overlayIndex>=overlaySprites.length||!baseReady||!sceneActive())return;overlayTimer=setTimeout(()=>{overlayTimer=0;if(!sceneActive())return;while(overlayIndex<overlaySprites.length){const im=overlaySprites[overlayIndex++];if(im===maple&&world.classList.contains('night'))continue;if(!im.getAttribute('src'))im.src=im.dataset.deferredSrc;break}if(overlayIndex<overlaySprites.length)queueOverlay()},180)}
 const land=document.getElementById('land');function baseLoaded(){if(baseReady)return;baseReady=true;sync();queueOverlay()}
-let active=true;const sceneActive=()=>!document.hidden&&(g.BattleNav?.isCityOpen()||!g.Journey?.isFighting()&&document.body.dataset.journey!=='open');
-function sync(){const now=performance.now(),night=world.classList.contains('night');active=baseReady&&sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;if(active){if(!rest.getAttribute('src'))showRest(night);if(!night&&overlayIndex===overlaySprites.length&&!maple.getAttribute('src'))maple.src=maple.dataset.deferredSrc;queueOverlay()}const m=clock.tick(now,night,active&&!reduce.matches);world.dataset.dragonMode=m;world.dataset.dragonNextFlight=String(Math.round(clock.snapshot().next));if(m!==visual){visual=m;if(m==='flight'){showFlight()}else showRest(m==='night-sleep')}}
-new MutationObserver(sync).observe(world,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',sync);reduce.addEventListener?.('change',sync);setInterval(sync,200);if(land?.complete&&land.naturalWidth)baseLoaded();else{land?.addEventListener('load',baseLoaded,{once:true});land?.addEventListener('error',baseLoaded,{once:true})}sync();
+let active=false,motionRAF=0;const nativeRemember=new Set(),cityApp=document.getElementById('app');
+const sceneActive=()=>!document.hidden&&cityApp?.style.visibility!=='hidden'&&!view.hidden&&(g.BattleNav?.isCityOpen()||!g.Journey?.isFighting()&&document.body.dataset.journey!=='open');
+function suspendSprites(){if(overlayTimer)clearTimeout(overlayTimer);overlayTimer=0;for(const im of overlaySprites)if(im.getAttribute('src')){nativeRemember.add(im);im.removeAttribute('src')}}
+function restoreSprites(night){for(const im of nativeRemember){if(im===maple&&night)continue;if(!im.getAttribute('src'))im.src=im.dataset.deferredSrc}if(night&&maple.getAttribute('src')){nativeRemember.add(maple);maple.removeAttribute('src')}}
+
+function sync(){const now=performance.now(),night=world.classList.contains('night'),was=active;active=baseReady&&sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;
+ if(!active){if(was)suspendSprites();if(motionRAF)cancelAnimationFrame(motionRAF);motionRAF=0;if(fall.width!==1){fall.width=1;fall.height=1;flakes=[];last=0}return}
+ if(fall.width!==701){fall.width=701;fall.height=561;last=0;nextSpawn=now+1200}
+ restoreSprites(night);if(!night&&overlayIndex===overlaySprites.length&&!maple.getAttribute('src'))maple.src=maple.dataset.deferredSrc;queueOverlay();
+ if(!motionRAF&&!reduce.matches)motionRAF=requestAnimationFrame(frame);
+}
+// Scene events are installed after the maple canvas and scheduler are initialized.
 // Separate lightweight canvas: occasional pink maple leaves travel downwind from trees around city.
 const fall=document.createElement('canvas');fall.id='cityMapleAmbient';fall.width=701;fall.height=561;layer.append(fall);const c=fall.getContext('2d');
 const points=[[122,45],[363,67],[1245,48],[45,369],[44,566],[339,689],[1360,380],[1310,600],[1330,942],[70,1050],[770,864],[960,643]];
 let flakes=[],last=0,nextSpawn=performance.now()+1200;
 function mapleShape(ctx,size,col){ctx.beginPath();ctx.moveTo(0,size*.92);ctx.lineTo(-size*.13,size*.28);ctx.lineTo(-size*.57,size*.47);ctx.lineTo(-size*.48,size*.03);ctx.lineTo(-size*.94,-size*.21);ctx.lineTo(-size*.35,-size*.27);ctx.lineTo(-size*.52,-size*.78);ctx.lineTo(-size*.14,-size*.53);ctx.lineTo(0,-size);ctx.lineTo(size*.21,-size*.48);ctx.lineTo(size*.62,-size*.77);ctx.lineTo(size*.47,-size*.12);ctx.lineTo(size*.95,-size*.12);ctx.lineTo(size*.48,size*.2);ctx.lineTo(size*.63,size*.47);ctx.lineTo(size*.11,size*.3);ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#af7764';ctx.lineWidth=.6;ctx.stroke();ctx.beginPath();ctx.moveTo(0,size*.75);ctx.lineTo(0,-size*.66);ctx.stroke()}
-function frame(now){requestAnimationFrame(frame);if(!c||!active||reduce.matches)return;if(world.classList.contains("night")){if(flakes.length){flakes=[];c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,fall.width,fall.height)}nextSpawn=now+1500;last=now;return}if(now-last<32)return;const dt=last?Math.min(.12,(now-last)/1000):.033;last=now;if(now>nextSpawn&&flakes.length<7){const o=Math.random()<.28?[40+Math.random()*(W-80),18+Math.random()*H*.25]:points[Math.floor(Math.random()*points.length)];flakes.push({x:o[0]+(Math.random()-.5)*45,y:o[1]+8,a:0,life:4.1+Math.random()*2.7,size:4.8+Math.random()*2.2,phase:Math.random()*6.28,dx:11+Math.random()*11});nextSpawn=now+1800+Math.random()*2200}
+function frame(now){motionRAF=0;if(!c||!active||!sceneActive()||reduce.matches)return;motionRAF=requestAnimationFrame(frame);if(world.classList.contains("night")){if(flakes.length){flakes=[];c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,fall.width,fall.height)}nextSpawn=now+1500;last=now;return}if(now-last<32)return;const dt=last?Math.min(.12,(now-last)/1000):.033;last=now;if(now>nextSpawn&&flakes.length<7){const o=Math.random()<.28?[40+Math.random()*(W-80),18+Math.random()*H*.25]:points[Math.floor(Math.random()*points.length)];flakes.push({x:o[0]+(Math.random()-.5)*45,y:o[1]+8,a:0,life:4.1+Math.random()*2.7,size:4.8+Math.random()*2.2,phase:Math.random()*6.28,dx:11+Math.random()*11});nextSpawn=now+1800+Math.random()*2200}
  c.setTransform(.5,0,0,.5,0,0);c.clearRect(0,0,W,H);flakes=flakes.filter(v=>(v.a+=dt)<v.life);for(const v of flakes){v.x+=(v.dx+Math.sin(v.a*2+v.phase)*10)*dt;v.y+=(13+v.a*3+Math.sin(v.a*2.7)*5)*dt;c.save();c.translate(v.x,v.y);c.rotate(.7*v.a+Math.sin(v.a*2+v.phase)*.6);c.scale(.35+.65*Math.abs(Math.sin(v.a*1.8+v.phase)),1);c.globalAlpha=Math.min(1,v.a/.3,(v.life-v.a)/.7)*.85;mapleShape(c,v.size,'#e8a095');c.restore()}}
-requestAnimationFrame(frame);
-// Hidden hotspot inside the true pavilion silhouette; no visible board or text.
+const cityMotionObserver=new MutationObserver(sync);cityMotionObserver.observe(world,{attributes:true,attributeFilter:['class']});cityMotionObserver.observe(document.body,{attributes:true,attributeFilter:['data-journey','data-battle-browse']});if(cityApp)cityMotionObserver.observe(cityApp,{attributes:true,attributeFilter:['style','inert']});cityMotionObserver.observe(view,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',sync);g.addEventListener('battlecityvisibility',sync);g.addEventListener('pagehide',()=>{if(motionRAF)cancelAnimationFrame(motionRAF);motionRAF=0;});g.addEventListener('pageshow',sync);reduce.addEventListener?.('change',sync);if(land?.complete&&land.naturalWidth)baseLoaded();else{land?.addEventListener('load',baseLoaded,{once:true});land?.addEventListener('error',baseLoaded,{once:true})}sync();
+// Retired collectible pavilion: no storefront or previews unless explicitly re-enabled.
+if(g.CityState?.FEATURES?.guardians===true){
 const shop=document.createElement('button');shop.type='button';shop.id='spiritShopHotspot';shop.className='spirit-shop-hotspot';rect(shop,[428,368,183,195]);shop.setAttribute('aria-label','守护灵阁');world.append(shop);
 const lang=()=>document.querySelector('#lang')?.value||localStorage.getItem('city-lang')||'zh';
 const words={
@@ -95,7 +97,7 @@ function renderGuardianDetail(){
  const buy=sq('guardianBuy');buy.hidden=guardianBag;buy.disabled=game.guardianCount(s,def.id)>0||s.coins<def.price;buy.textContent=game.guardianCount(s,def.id)>0?w.owned:w.buy+' ✦ '+def.price;
  guardianWallet();
 }
-function openShop(id=null){const headArt=dlg.querySelector('.guardian-head img');if(!headArt.getAttribute('src'))headArt.src=asset+'saint-idle-30fps.webp?v=69';
+function openShop(id=null){
  const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
  guardianBag=typeof id==='string';st('spiritShopTitle',w.title);st('spiritShopText',guardianBag?'':w.notice);{const b=sq('spiritShopClose'),label=guardianBag?w.back:w.close;b.classList.toggle('cityReturnOrbButton',!guardianBag);if(guardianBag)b.textContent=label;else b.innerHTML='<img class="cityReturnOrbGlyph" src="assets/battle-hud/city-orb-3d.webp?v=92-3d-city-orb" alt="" draggable="false">';b.title=label;b.setAttribute('aria-label',label)};
  sq('guardianCloseX').setAttribute('aria-label',w.close);st('guardianMessage','');
@@ -125,8 +127,9 @@ let drag=null,moved=false;shop.addEventListener('pointerdown',e=>{moved=false;if
 shop.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&Math.abs(e.clientX-drag.x)>5){moved=true;view.scrollLeft=drag.start-(e.clientX-drag.x)}});
 shop.addEventListener('pointerup',()=>drag=null);shop.addEventListener('pointercancel',()=>{moved=true;drag=null});shop.addEventListener('click',e=>{if(!moved)openShop();moved=false});
 document.getElementById('lang')?.addEventListener('change',()=>shop.setAttribute('aria-label',gw().title));
+}else g.GuardianShop=Object.freeze({openStore:()=>false,openInventoryDetail:()=>false});
 const glow=document.createElement('div');glow.id='spiritNightGlow';rect(glow,[440,445,169,117]);world.append(glow);
-g.CitySceneMotion={snapshot:()=>clock.snapshot()};
+g.CitySceneMotion={snapshot:()=>({mode:'retired'})};
 })(typeof window==='undefined'?globalThis:window);
 
 
@@ -150,7 +153,10 @@ const bagWords={
  ja:{title:'マイバッグ',notice:'入手したアイテムと通貨です。孵化中の卵は別に表示します。',coins:'ゴールド（星葉）',points:'交換点',special:'特別点',categories:['武器','宝石','卵','守護霊','強化素材','任務アイテム'],empty:'この種類の入手済みアイテムはありません。',coming:'入手・使用は今後解放します。',available:'所持',incubating:'孵化中',ready:'孵化準備完了',incubation:'孵化ステータス · 所持数に含みません',unit:'個',min:'分',none:'孵化中の卵はありません'},
  ko:{title:'내 가방',notice:'획득한 아이템과 화폐입니다. 부화 중인 알은 별도로 계산합니다.',coins:'골드（별잎）',points:'교환 점수',special:'특별 점수',categories:['무기','보석','알','수호령','강화 재료','임무 아이템'],empty:'이 분류에 획득한 아이템이 없습니다.',coming:'획득 및 사용 기능은 추후 개방됩니다.',available:'보유',incubating:'부화 중',ready:'부화 준비 완료',incubation:'부화 상태 · 가방 수량 제외',unit:'개',min:'분',none:'부화 중인 알 없음'}
 };
-const BAG_CATEGORIES=['weapons','gems','eggs','spirits','materials','quests'];
+const COLLECTIBLE_FLAGS=window.CityState?.FEATURES||{},weaponsActive=COLLECTIBLE_FLAGS.weapons===true,guardiansActive=COLLECTIBLE_FLAGS.guardians===true,sacredActive=COLLECTIBLE_FLAGS.sacred===true;
+const ALL_BAG_CATEGORIES=['weapons','gems','eggs','spirits','materials','quests'];
+const BAG_CATEGORIES=ALL_BAG_CATEGORIES.filter(key=>key!=='weapons'||weaponsActive).filter(key=>key!=='spirits'||guardiansActive);
+const bagDefault=weaponsActive?'weapons':'gems';
 const BW=()=>bagWords[language()]||bagWords.zh;
 const bagIcons={weapons:'⚔',gems:'◆',eggs:'●',spirits:'✦',materials:'▤',quests:'▧'};
 const bagGemColors={ruby:'#c86648',jade:'#789b5d',pearl:'#8dbfc9',amber:'#cb9a42',amethyst:'#9679ac'};
@@ -158,8 +164,8 @@ const eggKeys=['normal','rare','legendary'];
 
 function position(el,x,y,w,h){el.style.left=x/1402*100+'%';el.style.top=y/1122*100+'%';el.style.width=w/1402*100+'%';el.style.height=h/1122*100+'%'}
 const clerk=document.createElement('div');clerk.id='equipmentClerk';clerk.setAttribute('aria-hidden','true');position(clerk,877,560,59,48);const portrait=document.createElement('img');portrait.src='assets/portraits/90.png?v=69';portrait.alt='';portrait.draggable=false;clerk.append(portrait);layer.append(clerk);
-const shop=document.createElement('button');shop.type='button';shop.id='equipmentShopHotspot';shop.setAttribute('aria-label',words().title);position(shop,826,495,174,181);world.append(shop);
-const dlg=document.createElement('dialog');dlg.id='equipmentShopDialog';dlg.className='city-shop-dialog weapon-shop';dlg.setAttribute('aria-labelledby','weaponShopTitle');
+const shop=document.createElement('button');shop.type='button';shop.id='equipmentShopHotspot';shop.setAttribute('aria-label',words().title);position(shop,826,495,174,181);if(weaponsActive)world.append(shop);
+const dlg=document.createElement('dialog');dlg.id='equipmentShopDialog';dlg.className='city-shop-dialog weapon-shop';dlg.dataset.retiredCollectibles=String(!weaponsActive&&!guardiansActive);dlg.setAttribute('aria-labelledby','weaponShopTitle');
 dlg.innerHTML='<header class="weapon-head"><img class="weapon-shop-clerk" src="assets/portraits/90.png?v=69" alt=""><div class="weapon-heading"><h2 id="weaponShopTitle"></h2><p id="weaponClerk"></p></div><button class="weapon-x" id="weaponShopX" type="button" aria-label="Close">×</button></header><div class="weapon-statbar"><strong id="weaponBalance"></strong><span id="weaponInventoryCount"></span></div><div id="bagWallet" hidden><div class="bag-wallet-cell gold"><span id="bagCoinsLabel"></span><b id="bagCoins"></b></div><div class="bag-wallet-cell point"><span id="bagPointsLabel"></span><b id="bagPoints"></b></div><div class="bag-wallet-cell special"><span id="bagSpecialLabel"></span><b id="bagSpecial"></b></div></div><div id="bagCategoryBar" role="group" hidden></div><p class="weapon-notice" id="weaponNotice"></p><div id="weaponListMode"><div class="weapon-filter" role="group" id="weaponTribeFilter"></div><div class="weapon-filter" role="group" id="weaponGradeFilter"></div><div class="weapon-list-label"><strong id="weaponListLabel"></strong><button id="weaponOwnedFilter" type="button" aria-pressed="false"></button></div><div id="weaponGrid"></div><p id="weaponEmpty" hidden></p></div><section id="weaponDetail" hidden><button type="button" id="weaponDetailBack"></button><div class="weapon-detail-art" tabindex="0" role="group"><img id="weaponDetailImage" alt="" draggable="false"></div><h3 id="weaponDetailTitle"></h3><p id="weaponDetailMeta"></p><div class="weapon-purchase"><span id="weaponDetailOwned"></span><button type="button" id="weaponBuy"></button></div></section><section id="bagOtherMode" hidden><h3 id="bagOtherLabel"></h3><div id="bagItems"></div><p id="bagOtherEmpty" hidden></p><section id="bagIncubation" hidden><h3 id="bagIncubationTitle"></h3><div id="bagIncubatingList"></div><p id="bagIncubationEmpty" hidden></p></section></section><div id="weaponShopMessage" role="status" aria-live="polite"></div><button type="button" id="weaponShopClose"></button>';
 document.body.append(dlg);
 const q=id=>document.getElementById(id),roles=game?.WEAPON_ROLES||['shield','melee','staff','bow'],grades=game?.WEAPON_GRADES||['common','elite','legendary'],tribes=game?.WEAPON_TRIBES||['forest','water','fire','sky','fantasy'];
@@ -172,7 +178,7 @@ const text=(id,value)=>{q(id).textContent=value};
 const sign='✿ ';
 let bagMode=false,ownedFilter=false,filter='all',gradeFilter='all',selected=null,currentView='front',signature='';
 
-let bagCategory='weapons';
+let bagCategory=bagDefault;
 function inventorySignature(s){return JSON.stringify(bagMode?[s.weaponInventory,s.gems,s.eggs,s.sacredEggs,s.incubation,s.spiritInventory,s.materialInventory,s.questInventory]:s.weaponInventory||{})}
 function bagWallet(){
  if(!bagMode)return;
@@ -182,18 +188,18 @@ function bagWallet(){
 }
 function renderBagTabs(){
  if(!bagMode)return;
- const s=safeState(),w=BW(),counts=game.bagSummary(s).counts;
+ const s=safeState(),w=BW(),counts={...game.bagSummary(s).counts};if(!sacredActive)counts.eggs=eggKeys.reduce((n,k)=>n+(s.eggs?.[k]||0),0);
  q('bagCategoryBar').replaceChildren(...BAG_CATEGORIES.map((key,i)=>{
   const b=document.createElement('button');b.type='button';b.dataset.bagCategory=key;b.setAttribute('aria-pressed',String(bagCategory===key));
   const icon=document.createElement('span');icon.className='bag-tab-icon';icon.setAttribute('aria-hidden','true');icon.textContent=bagIcons[key];
-  const label=document.createElement('span');label.textContent=w.categories[i];
+  const label=document.createElement('span');label.textContent=w.categories[ALL_BAG_CATEGORIES.indexOf(key)];
   const n=document.createElement('small');n.textContent=counts[key]||0;
   b.append(icon,label,n);b.onclick=()=>{bagCategory=key;filter='all';gradeFilter='all';selected=null;status('');resetList();};return b;
  }));
 }
 function eggName(k){if(k==='sacred')return ({zh:'圣蛋',en:'Sacred Egg',ja:'聖なる卵',ko:'성스러운 알'})[language()]||'Sacred Egg';return (typeof eggWords!=='undefined'?eggWords[language()]?.[k]:null)||({normal:'Common egg',rare:'Elite egg',legendary:'Legendary egg'})[k]}
 function renderBagCard(id,name,count,kind,extra=''){
- const knownSpirit=kind==='spirits'&&game.guardianById?.(id);const tile=document.createElement(knownSpirit?'button':'div');tile.className='bag-item';tile.dataset.bagItem=id;if(kind!=='incubation'){tile.dataset.noticeItem=kind+':'+id;if(!knownSpirit){tile.tabIndex=0;tile.setAttribute('role','button')}}if(knownSpirit){tile.type='button';tile.dataset.guardian=id;tile.onclick=()=>window.GuardianShop?.openInventoryDetail(id)}
+ if((kind==='spirits'&&!guardiansActive)||(kind==='weapons'&&!weaponsActive))return null;const knownSpirit=guardiansActive&&kind==='spirits'&&game.guardianById?.(id);const tile=document.createElement(knownSpirit?'button':'div');tile.className='bag-item';tile.dataset.bagItem=id;if(kind!=='incubation'){tile.dataset.noticeItem=kind+':'+id;if(!knownSpirit){tile.tabIndex=0;tile.setAttribute('role','button')}}if(knownSpirit){tile.type='button';tile.dataset.guardian=id;tile.onclick=()=>window.GuardianShop?.openInventoryDetail(id)}
  const artBox=document.createElement('span');artBox.className='bag-item-art';
  if(kind==='eggs'||kind==='incubation'){
   artBox.classList.add('eggArt','egg-'+id);
@@ -212,17 +218,17 @@ function refreshIncubation(){
  for(const el of dlg.querySelectorAll('[data-bag-incubation]')){const at=s.incubation?.[el.dataset.bagIncubation];if(at)el.textContent=timeStatus(at)}
 }
 function renderBagItems(){
- const s=safeState(),w=BW(),root=q('bagItems'),box=q('bagIncubation'),kind=bagCategory;
+ if(!BAG_CATEGORIES.includes(bagCategory))bagCategory=bagDefault;const s=safeState(),w=BW(),root=q('bagItems'),box=q('bagIncubation'),kind=bagCategory;
  q('weaponListMode').hidden=true;q('weaponDetail').hidden=true;q('bagOtherMode').hidden=false;
- text('bagOtherLabel',w.categories[BAG_CATEGORIES.indexOf(kind)]+' · '+game.bagSummary(s).counts[kind]+' '+w.unit);
+ text('bagOtherLabel',w.categories[ALL_BAG_CATEGORIES.indexOf(kind)]+' · '+(kind==='eggs'&&!sacredActive?eggKeys.reduce((n,k)=>n+(s.eggs?.[k]||0),0):game.bagSummary(s).counts[kind])+' '+w.unit);
  const items=[];
  if(kind==='gems'){for(const g of game.GEMS){const count=s.gems?.[g.id]||0;if(count>0)items.push(renderBagCard(g.id,typeof T==='function'?T(g.id):g.id,count,'gems'))}}
- else if(kind==='eggs'){for(const k of eggKeys){const count=s.eggs?.[k]||0;if(count>0)items.push(renderBagCard(k,eggName(k),count,'eggs',w.available))}if(s.sacredEggs>0)items.push(renderBagCard('sacred',eggName('sacred'),s.sacredEggs,'eggs',w.available))}
+ else if(kind==='eggs'){for(const k of eggKeys){const count=s.eggs?.[k]||0;if(count>0)items.push(renderBagCard(k,eggName(k),count,'eggs',w.available))}if(sacredActive&&s.sacredEggs>0)items.push(renderBagCard('sacred',eggName('sacred'),s.sacredEggs,'eggs',w.available))}
  else{
   const map={spirits:s.spiritInventory,materials:s.materialInventory,quests:s.questInventory}[kind]||{};
   for(const [id,count] of Object.entries(map))if(Number.isSafeInteger(count)&&count>0)items.push(renderBagCard(id,kind==='spirits'&&game.guardianById?.(id)?game.guardianName(id,language()):kind==='materials'&&id===game.FORM_HEART_ID?(window.FormQuestUI?.name()||id):id,count,kind))
  }
- root.replaceChildren(...items);
+ root.replaceChildren(...items.filter(Boolean));
  q('bagOtherEmpty').hidden=items.length>0;
  text('bagOtherEmpty',w.empty+(['materials','quests'].includes(kind)?' '+w.coming:''));
  box.hidden=kind!=='eggs';q('bagIncubatingList').replaceChildren();
@@ -259,7 +265,7 @@ function renderFilters(){
  const gr=q('weaponGradeFilter'),allGrade=({zh:'全部品质',en:'All qualities',ja:'全ランク',ko:'전체 등급'})[language()]||'All qualities';gr.replaceChildren(...['all',...grades].map((key,i)=>{const b=document.createElement('button');b.type='button';b.dataset.weaponGrade=key;b.textContent=i?w.grades[i-1]:allGrade;b.setAttribute('aria-pressed',String(key===gradeFilter));b.onclick=()=>{gradeFilter=key;status('');renderList();renderFilters()};return b}));const owned=q('weaponOwnedFilter');owned.hidden=bagMode;owned.textContent=w.owned;owned.setAttribute('aria-pressed',String(ownedFilter));
  text('weaponListLabel',bagMode?w.owned:w.shopOnly+' · '+w.price);
 }
-function renderList(){
+function renderList(){if(!weaponsActive)return;
  const s=safeState(),w=words();if(!s)return;
  const items=game.WEAPONS.filter(item=>(bagMode?game.weaponCount(s,item.id)>0:grades.includes(item.grade)&&Number.isSafeInteger(item.price)&&(!ownedFilter||game.weaponCount(s,item.id)>0))&&(filter==='all'||item.tribe===filter)&&(gradeFilter==='all'||item.grade===gradeFilter));
  const grid=q('weaponGrid'),scroll=grid.scrollTop;
@@ -334,7 +340,7 @@ function finishRotation(e){if(rotationDrag?.id!==e.pointerId)return;rotationDrag
 for(const type of ['pointerup','pointercancel','lostpointercapture'])artPanel.addEventListener(type,finishRotation);
 artPanel.addEventListener('dragstart',e=>e.preventDefault());
 artPanel.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();rotateStep(e.key==='ArrowRight'?1:-1)}});
-function renderDetail(){
+function renderDetail(){if(!weaponsActive)return;
  const w=words(),s=safeState(),def=game.weaponById(selected);if(!s||!def)return;
  q('weaponListMode').hidden=true;q('weaponDetail').hidden=false;q('weaponDetail').dataset.grade=def.grade;
  text('weaponDetailBack','‹ '+w.back);text('weaponDetailTitle',game.weaponName(def.id,language()));
@@ -342,14 +348,14 @@ function renderDetail(){
  paintRotation(def);
  updateStats();signature=inventorySignature(s);
 }
-function resetList(){selected=null;q('weaponDetail').hidden=true;q('bagOtherMode').hidden=true;if(bagMode){renderBagTabs();if(bagCategory!=='weapons'){renderBagItems();return}}q('weaponListMode').hidden=false;renderFilters();renderList()}
+function resetList(){if(!BAG_CATEGORIES.includes(bagCategory))bagCategory=bagDefault;selected=null;q('weaponDetail').hidden=true;q('bagOtherMode').hidden=true;if(bagMode){renderBagTabs();if(bagCategory!=='weapons'){renderBagItems();return}}q('weaponListMode').hidden=false;renderFilters();renderList()}
 function syncShop(){
  if(!dlg.open)return;const s=safeState();if(!s)return;
  if(signature!==inventorySignature(s)){if(bagMode)renderBagTabs();if(selected)renderDetail();else if(bagMode&&bagCategory!=="weapons")renderBagItems();else renderList()}else{updateStats();refreshIncubation()}
 }
 function openMode(inventory){
- if(!game?.WEAPONS||!safeState())return;
- bagMode=!!inventory;bagCategory='weapons';ownedFilter=false;filter='all';gradeFilter='all';selected=null;status('');q('bagWallet').hidden=!bagMode;q('bagCategoryBar').hidden=!bagMode;
+ if((!inventory&&!weaponsActive)||!game?.WEAPONS||!safeState())return false;
+ bagMode=!!inventory;bagCategory=bagDefault;ownedFilter=false;filter='all';gradeFilter='all';selected=null;status('');q('bagWallet').hidden=!bagMode;q('bagCategoryBar').hidden=!bagMode;
  const w=words();text('weaponShopTitle',bagMode?BW().title:w.title);text('weaponClerk',bagMode?'':w.clerk);
  dlg.classList.toggle('inventory-mode',bagMode);text('weaponNotice',bagMode?BW().notice:w.notice);{const b=q('weaponShopClose');b.classList.add('cityReturnOrbButton');b.innerHTML='<img class="cityReturnOrbGlyph" src="assets/battle-hud/city-orb-3d.webp?v=92-3d-city-orb" alt="" draggable="false">';b.title=w.close;b.setAttribute('aria-label',w.close)};q('weaponShopX').setAttribute('aria-label',w.close);
  resetList();if(!dlg.open)dlg.showModal();q('weaponShopX').focus();
@@ -358,14 +364,14 @@ q('weaponShopX').onclick=q('weaponShopClose').onclick=()=>dlg.close();
 q('weaponOwnedFilter').onclick=()=>{ownedFilter=!ownedFilter;renderFilters();renderList();status('')};
 q('weaponDetailBack').onclick=()=>{status('');resetList()};
 q('weaponBuy').onclick=()=>{
- if(bagMode||!selected)return;const s=safeState(),w=words(),def=game.weaponById(selected);if(!s||!def)return;
+ if(!weaponsActive||bagMode||!selected)return;const s=safeState(),w=words(),def=game.weaponById(selected);if(!s||!def)return;
  const purchase=game.buyWeapon(s,selected);if(!purchase){status(s.coins<def.price?w.poor:w.limit);updateStats();return}
  if(typeof save==='function')save();if(typeof header==='function')header();
  status(w.bought);updateStats();signature=inventorySignature(s);
 };
 window.addEventListener('keydown',e=>{if(dlg.open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dlg.close()}},true);
 dlg.addEventListener('cancel',e=>{e.preventDefault();dlg.close()});
-function open(){openMode(false)}
+function open(){return weaponsActive?openMode(false):false}
 let drag=null,moved=false;shop.addEventListener('pointerdown',e=>{moved=false;if(e.pointerType==='mouse'){drag={id:e.pointerId,x:e.clientX,start:view.scrollLeft};shop.setPointerCapture(e.pointerId)}});
 shop.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId&&Math.abs(e.clientX-drag.x)>5){moved=true;view.scrollLeft=drag.start-(e.clientX-drag.x)}});
 shop.addEventListener('pointerup',()=>drag=null);shop.addEventListener('pointercancel',()=>{drag=null;moved=true});shop.addEventListener('click',()=>{if(!moved)open();moved=false});

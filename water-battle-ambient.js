@@ -7,8 +7,12 @@ const paths={
 };
 function path(g,points){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x*S,y*S):g.moveTo(x*S,y*S));g.closePath()}
 function mask(points,blur){const c=cv(),g=c.getContext('2d');g.filter='blur('+blur+'px)';path(g,points);g.fillStyle='#fff';g.fill();return c}
-let state=null,observer=null,baseNode=null,lastError=null;
-function visible(){return document.body?.dataset.region==='water'&&!document.hidden}
+let state=null,observer=null,baseNode=null,lastError=null,parentBound=false;
+function opaqueCity(){try{return window.parent!==window&&window.parent.document.body?.dataset.battleBrowse==='city'}catch{return false}}
+function visible(){return document.body?.dataset.region==='water'&&!document.hidden&&!opaqueCity()}
+function parentVisibility(){if(visible()&&!state)setup();syncState()}
+function bindParent(){if(parentBound)return;try{if(window.parent!==window){window.parent.addEventListener('battlecityvisibility',parentVisibility);parentBound=true}}catch{}}
+function unbindParent(){if(!parentBound)return;try{window.parent.removeEventListener('battlecityvisibility',parentVisibility)}catch{}parentBound=false}
 function clear(){state?.stop();state=null}
 function syncState(){if(state?.mode==='css-fallback')state.sync(visible());else state?.sync()}
 function assetPath(base){return String(base?.dataset.assetPath||base?.currentSrc||base?.src||'')}
@@ -19,6 +23,7 @@ function setup(){
  const width=base.naturalWidth,height=base.naturalHeight,original=width===900&&height===1500,mobile=width===360&&height===600;
  if(!(/(?:^|\/)assets\/(?:mobile-bootstrap\/)?bubble-marsh\/base-soft\.webp(?:[?#]|$)/.test(url)||/^bubble-marsh\/base-soft\.webp(?:[?#]|$)/.test(url))||!(original||mobile))return;
  if(state&&state.src===url&&state.out.isConnected){syncState();return}clear();
+ if(!visible())return;
  try{setupCanvas(arena,base,url);lastError=null}catch(e){fallback(arena,base,e)}
 }
 function setupCanvas(arena,base,url){
@@ -106,8 +111,8 @@ function rising(g,t){
  function sync(){if(stopped||!policy.enabled()||!visible()){if(raf)cancelAnimationFrame(raf);raf=0;out.hidden=true;}else{out.hidden=false;if(!raf)raf=requestAnimationFrame(render)}}
  state={out,src:url,mode:'canvas',sync,stop(){stopped=true;if(raf)cancelAnimationFrame(raf);out.remove();for(const c of [out,src,surf,wm,fall,leafy,leafMask]){c.width=0;c.height=0}}};sync();
 }
-function suspend(){observer?.disconnect();observer=null;clear()}
-function init(){const base=document.getElementById('ancientBase');if(!base)return;if(baseNode!==base){baseNode?.removeEventListener('load',setup);baseNode=base;base.addEventListener('load',setup)}if(!observer){observer=new MutationObserver(setup);observer.observe(document.body,{attributes:true,attributeFilter:['data-region']})}setup();syncState()}
+function suspend(){observer?.disconnect();observer=null;unbindParent();clear()}
+function init(){const base=document.getElementById('ancientBase');if(!base)return;bindParent();if(baseNode!==base){baseNode?.removeEventListener('load',setup);baseNode=base;base.addEventListener('load',setup)}if(!observer){observer=new MutationObserver(setup);observer.observe(document.body,{attributes:true,attributeFilter:['data-region']})}setup();syncState()}
 window.WaterBattleAmbient={status:()=>({active:!!state&&!state.out.hidden&&policy.enabled()&&visible(),mode:state?.mode||'none',error:lastError,enabled:policy.enabled(),systemReduced:policy.systemReduced(),frames:+(state?.out.dataset.frame||0),width:W,height:H,ripples:+(state?.out.dataset.ripples||0),splashes:+(state?.out.dataset.splashes||0),dashSplashes:+(state?.out.dataset.dashSplashes||0),landings:+(state?.out.dataset.landings||0),droplets:+(state?.out.dataset.droplets||0)}),paths};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state)init();syncState()});window.addEventListener('watermotionchange',()=>{if(policy.enabled()&&!state&&visible())init();syncState()});window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',init);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

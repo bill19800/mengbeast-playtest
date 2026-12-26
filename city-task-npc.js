@@ -79,8 +79,10 @@ function active(){
 let lastSnapshot=null,lastVisual='',lastPosition='',raf=0,lastPaint=0;
 function position(s){
  const key=s.x.toFixed(3)+','+s.y.toFixed(3);if(key===lastPosition)return;lastPosition=key;
- actor.style.left=(s.x/W*100)+'%';actor.style.top=(s.y/H*100)+'%';
- chat.style.left=(s.x/W*100)+'%';chat.style.top=((s.y-POS.h*.81)/H*100)+'%';
+ // Same world coordinates, but translate the fixed-size sprite instead of forcing
+ // layout with left/top at each patrol pose. The hidden speech has no layout work.
+ actor.style.left='0%';actor.style.top='0%';
+ actor.style.transform='translate('+(s.x/POS.w*100-50)+'%,'+(s.y/POS.h*100-88)+'%)';
 }
 function placeSpeech(s){
  const r=actor.getBoundingClientRect(),v=view.getBoundingClientRect(),w=chat.getBoundingClientRect().width;

@@ -26,13 +26,15 @@ const falls=[
 const jets=[[[635,452],[642,375],[674,294],[742,366]],[[702,350],[713,303],[741,279],[766,330]],[[818,372],[849,309],[873,329],[884,398]]];
 const leaves=[{p:[[0,0],[248,0],[290,15],[310,44],[321,86],[305,111],[292,136],[268,150],[252,134],[269,111],[252,108],[217,119],[177,130],[133,127],[81,113],[52,118],[0,145]],a:[49,109],phase:0},{p:[[665,0],[941,0],[941,103],[895,76],[849,64],[812,58],[770,47],[744,51],[707,77],[675,86],[650,61]],a:[883,54],phase:2}];
 let state=null,obs=null,baseNode=null,visibilityObs=null,lastError=null;
-function sceneVisible(){const page=document.getElementById('journeyPage'),app=document.getElementById('app');return !!page&&!page.hidden&&page.dataset.active==='true'&&document.body.dataset.journey==='open'&&app?.style.visibility!=='hidden'&&!document.hidden}
+function sceneOpen(){const page=document.getElementById('journeyPage');return !!page&&!page.hidden&&page.dataset.active==='true'&&document.body.dataset.journey==='open'}
+function sceneVisible(){const app=document.getElementById('app');return sceneOpen()&&!document.body.dataset.battleBrowse&&app?.style.visibility!=='hidden'&&!document.hidden}
 function syncState(){if(state?.mode==='css-fallback')state.sync(sceneVisible());else state?.sync()}
 function clear(){state?.stop();state=null}
 function fallback(map,base,error){clear();document.getElementById('journeyWaterAmbient')?.remove();lastError=String(error?.message||error||'canvas unavailable');try{state=policy.fallback(map,base,'journey',lastError);state.src=base.currentSrc||base.src;syncState()}catch(e){lastError+='; '+String(e?.message||e)}}
 function mount(){const map=document.getElementById('journeyMap'),base=document.getElementById('journeyLand'),url=String(base?.currentSrc||base?.src||'');
- if(!map||!base||!base.complete||!base.naturalWidth||!url.includes('water-trail.webp')){clear();return}
+ if(!sceneOpen()||!map||!base||!base.complete||!base.naturalWidth||!url.includes('water-trail.webp')){clear();return}
  if(state&&state.src===url&&state.out.isConnected){syncState();return}clear();
+ if(!sceneVisible())return;
  try{mountCanvas(map,base,url);lastError=null}catch(e){fallback(map,base,e)}
 }
 function mountCanvas(map,base,url){
@@ -87,7 +89,7 @@ function mountCanvas(map,base,url){
 function suspend(){obs?.disconnect();obs=null;visibilityObs?.disconnect();visibilityObs=null;clear()}
 function init(){const base=document.getElementById('journeyLand'),page=document.getElementById('journeyPage'),app=document.getElementById('app');if(!base||!page)return;if(baseNode!==base){baseNode?.removeEventListener('load',mount);baseNode=base;base.addEventListener('load',mount)}
  if(!obs){obs=new MutationObserver(mount);obs.observe(base,{attributes:true,attributeFilter:['src']})}
- if(!visibilityObs){visibilityObs=new MutationObserver(()=>{if(!state&&sceneVisible())mount();syncState()});visibilityObs.observe(page,{attributes:true,attributeFilter:['hidden','data-active']});visibilityObs.observe(document.body,{attributes:true,attributeFilter:['data-journey','data-battle-browse']});if(app)visibilityObs.observe(app,{attributes:true,attributeFilter:['style','inert']})}
+ if(!visibilityObs){visibilityObs=new MutationObserver(()=>{if(!sceneOpen()){clear();return}if(!state&&sceneVisible())mount();syncState()});visibilityObs.observe(page,{attributes:true,attributeFilter:['hidden','data-active']});visibilityObs.observe(document.body,{attributes:true,attributeFilter:['data-journey','data-battle-browse']});if(app)visibilityObs.observe(app,{attributes:true,attributeFilter:['style','inert']})}
  mount();syncState();
 }
 window.JourneyWaterAmbient={status:()=>({active:!!state&&!state.out.hidden&&policy.enabled()&&sceneVisible()&&getComputedStyle(state.out).display!=='none',mode:state?.mode||'none',error:lastError,enabled:policy.enabled(),systemReduced:policy.systemReduced(),frames:+(state?.out.dataset.frame||0),width:W,height:H,waterfalls:falls.length,jets:jets.length,bubbles:+(state?.out.dataset.bubbles||0)})};

@@ -6,7 +6,7 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118-121-runtime-123-reduced-reset';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
@@ -165,7 +165,7 @@ let autoMode=false,autoPoll=0,autoNext=0,autoStopButton=null,battleStartTotal=0;
 const AW=k=>(autoWords[lang]||autoWords.en)[k];
 function autoUI(){const b=$('jAutoChallenge');if(b){b.textContent=AW(autoMode?'stop':'start');b.setAttribute('aria-pressed',String(autoMode));b.classList.toggle('auto-running',autoMode);b.disabled=(isFighting&&!autoMode)||C.journeyLocation(data).practice}if(autoStopButton)autoStopButton.textContent=AW('stop');autoRune.setAttribute('aria-pressed',String(autoMode));autoRune.title=AW(autoMode?'stop':'start');autoRune.setAttribute('aria-label',autoRune.title);autoRune.disabled=(isFighting&&!autoMode)||C.journeyLocation(data).practice;autoRune.querySelector('small').textContent=AW(autoMode?'stop':'start');challengeRune.disabled=isFighting||autoMode;page.dataset.autoChallenge=String(autoMode)}
 function clearAutoPoll(){if(autoPoll){clearInterval(autoPoll);autoPoll=0}if(autoNext){clearTimeout(autoNext);autoNext=0}if(autoStopButton){autoStopButton.remove();autoStopButton=null}}
-function stopAuto(){autoMode=false;clearAutoPoll();window.BattleNav?.cancelWaiting();autoUI();if(active&&!isFighting)refreshStats()}
+function stopAuto(){autoMode=false;clearAutoPoll();if(!battleFrame)window.BattlePacks?.releaseInactive?.();window.BattleNav?.cancelWaiting();autoUI();if(active&&!isFighting)refreshStats()}
 function getBattleSnapshot(){try{return battleFrame?.contentWindow?.battleSnapshot?.()||null}catch{return null}}
 function monitorAuto(frame){
  clearAutoPoll();if(!autoMode)return;
@@ -216,10 +216,7 @@ function markerArt(id,dir,form){
   const frames=Array.from({length:8},(_,i)=>path+'journey/player-directions/25/'+face+'-'+i+'.png'+v);
   return {face,src:frames[0],frames};
  }
- if([105,106,107,108].includes(id)){
-  const view=face==='up'?'back':face==='down'?'front':face,animated=id!==108&&!routeMotionPreference.matches;
-  return {face,src:path+'special-tribes/'+id+'/'+view+(animated?'-idle.webp':'.png')+v};
- }
+
  if(face==='down')return {face,src:path+'portraits/'+id+'.png?v=68'};
  if(routeProfiles[id]){
   // No authenticated rear artwork for these four yet; choose the closest real side view.
@@ -257,10 +254,10 @@ function animateWaterHop(stage){
  markerHopAnimation=playerMarker.animate(frames,{duration:Math.min(1800,Math.max(580,total*6.0)),easing:'linear'});markerHopAnimation.onfinish=()=>{markerHopAnimation=null};
 }
 function syncPlayerMarker(){
- const owned=C.appearanceOwned?.(data)||data.owned,id=owned.includes(data.appearance)?data.appearance:owned[0],cleared=Math.max(0,Math.min(20,data.stageCleared)),total=C.journeyTotal(data);
+ const rep=window.OrbProfile.displayRepresentative(data),id=rep.id,cleared=Math.max(0,Math.min(20,data.stageCleared)),total=C.journeyTotal(data);
  if(!id||(!cleared&&!total)){stopMarkerWalk();markerArtKey='';markerLastTotal=-1;playerMarker.hidden=true;return}
  const p=cleared?points[cleared-1]:(journeyRegion==='water'?waterStart:[51,74.4]),target=journeyRegion==='water'&&cleared<20?waterLeg(cleared+1)[1]:points[cleared]||p,dir=routeDirection(p,target);
- const pet=id===data.appearance?C.appearanceKey(data):C.primaryIndividual(id),form=C.activePureForm(data,id,pet)?.id||C.activeForm?.(C.individualView(data,id,pet)||data,id)?.id||'',art=markerArt(id,dir,form);
+ const pet=rep.key,form=C.activePureForm(data,id,pet)?.id||C.activeForm?.(C.individualView(data,id,pet)||data,id)?.id||'',art=markerArt(id,dir,form);
  const moving=!playerMarker.hidden&&markerLastTotal>=0&&total>markerLastTotal&&playerMarker.dataset.creature===String(id)&&playerMarker.dataset.pet===pet&&playerMarker.dataset.form===form;
  if(moving||markerArtKey!==art.src||playerMarker.dataset.creature!==String(id)||playerMarker.dataset.pet!==pet||playerMarker.dataset.form!==form||playerMarker.dataset.mirror!==(art.mirror?'true':'false'))showMarkerArt(art,moving);
  playerMarker.dataset.creature=String(id);playerMarker.dataset.pet=pet;playerMarker.dataset.form=form;playerMarker.dataset.stage=String(cleared);playerMarker.dataset.round=String(C.journeyRound(data));playerMarker.dataset.chapter=String(C.journeyLocation(data).chapter);playerMarker.dataset.section=String(C.journeyLocation(data).section);playerMarker.dataset.region=C.journeyLocation(data).region;playerMarker.dataset.targetStage=String(Math.min(20,cleared+1));playerMarker.dataset.targetFacing=dir.desired;playerMarker.dataset.directionLimited=art.limited?'true':'false';
@@ -270,7 +267,7 @@ function syncPlayerMarker(){
 window.addEventListener('resize',()=>{if(active){$('journeyChapter').textContent=chapterLabel();syncPlayerMarker()}},{passive:true});
 routeMotionPreference.addEventListener?.('change',()=>{if(active){markerArtKey='';syncPlayerMarker()}});
 
-function syncRepresentative(){const id=data.owned.includes(data.appearance)?data.appearance:data.owned[0],a=$("jAlly1");if(!a||a.hidden||!id)return;const pet=id===data.appearance?C.appearanceKey(data):C.primaryIndividual(id),form=C.activePureForm(data,id,pet)?.id||C.activeForm(C.individualView(data,id,pet)||data,id)?.id||"";if(a.dataset.creature!==String(id)||a.dataset.pet!==pet||a.dataset.form!==form){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();a.dataset.creature=String(id);a.dataset.pet=pet;a.dataset.form=form;a.src=form==="wave-dragon"?"assets/wave32/form-front.webp?v=96":form?"assets/forms/25/front-idle.webp?v=85":"assets/portraits/"+id+".png?v=68";a.alt=creatureName(id);a.setAttribute("aria-label",creatureName(id))}}
+function syncRepresentative(){const rep=window.OrbProfile.displayRepresentative(data),id=rep.id,a=$("jAlly1");if(!a||a.hidden)return;if(!id){a.removeAttribute("src");return}const pet=rep.key,form=C.activePureForm(data,id,pet)?.id||C.activeForm(C.individualView(data,id,pet)||data,id)?.id||"";if(a.dataset.creature!==String(id)||a.dataset.pet!==pet||a.dataset.form!==form){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();a.dataset.creature=String(id);a.dataset.pet=pet;a.dataset.form=form;a.src=form==="wave-dragon"?"assets/wave32/form-front.webp?v=96":form?"assets/forms/25/front-idle.webp?v=85":"assets/portraits/"+id+".png?v=68";a.alt=creatureName(id);a.setAttribute("aria-label",creatureName(id))}}
 
 
 // Dream realm is a decorative view of the existing idle state, never a second reward timer.
@@ -343,8 +340,8 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(active)syncDre
 function idlePetName(id,key){return creatureName(id)+' #'+id+'·'+Math.max(1,C.individualKeys(data,id).indexOf(key)+1)}
 function idlePetXPTxt(){return ({zh:'萌宠经验',en:'Pet XP',ja:'個体経験値',ko:'개체 XP'})[lang]||'Pet XP'}
 function syncDream(){
- const on=!!data.idleSince,lock=on&&data.idlePet&&C.validIndividual(data,data.idlePet.id,data.idlePet.key)?data.idlePet:null,id=lock?lock.id:C.appearanceOwned(data).includes(data.appearance)?data.appearance:C.appearanceOwned(data)[0],pet=lock?lock.key:id===data.appearance?C.appearanceKey(data):C.primaryIndividual(id),form=id&&(C.activePureForm(data,id,pet)?.id||C.activeForm?.(C.individualView(data,id,pet)||data,id)?.id)||'',w=dreamLabels[lang]||dreamLabels.en;
- dream.dataset.mode=on?'battle':'sleep';dream.dataset.creature=id||'';dream.dataset.pet=pet;dream.dataset.form=form;dream.setAttribute('aria-label',w[0]+' · '+(on?w[2]:w[1])+(id?' · '+creatureName(id):''));const caption=dream.querySelector('.dreamCaption'),harvest=C.idleHarvestReport(data);caption.textContent=on&&lock?idlePetName(id,pet)+' · '+(harvest?.petXP||0)+' XP':w[0]+' · '+(on?w[2]:w[1]);caption.title=caption.textContent;dreamButton.querySelector('span:not(.journeyActionOrb)').textContent=w[3];dreamButton.setAttribute('aria-label',w[3]);dreamButton.title=w[3];dreamButton.disabled=on||journeyIdlePending;dreamButton.setAttribute('aria-pressed',String(on));dreamStop.querySelector('span:not(.journeyActionOrb)').textContent=w[4];dreamStop.setAttribute('aria-label',w[4]);dreamStop.title=w[4];dreamStop.disabled=!on||journeyIdlePending;dreamStop.setAttribute('aria-pressed',String(!on));dreamHero.hidden=!id;
+ const on=!!data.idleSince,lock=on&&data.idlePet&&!C.specialSpecies(data.idlePet.id)&&C.validIndividual(data,data.idlePet.id,data.idlePet.key)?data.idlePet:null,rep=lock||window.OrbProfile.displayRepresentative(data),id=rep.id,pet=rep.key,form=id&&(C.activePureForm(data,id,pet)?.id||C.activeForm?.(C.individualView(data,id,pet)||data,id)?.id)||'',w=dreamLabels[lang]||dreamLabels.en;
+ dream.dataset.mode=on?'battle':'sleep';dream.dataset.creature=id||'';dream.dataset.pet=pet;dream.dataset.form=form;dream.setAttribute('aria-label',w[0]+' · '+(on?w[2]:w[1])+(id?' · '+creatureName(id):''));const caption=dream.querySelector('.dreamCaption'),harvest=C.idleHarvestReport(data);caption.textContent=on&&lock?idlePetName(id,pet)+' · '+(harvest?.petXP||0)+' XP':w[0]+' · '+(on?w[2]:w[1]);caption.title=caption.textContent;dreamButton.querySelector('span:not(.journeyActionOrb)').textContent=w[3];dreamButton.setAttribute('aria-label',w[3]);dreamButton.title=w[3];dreamButton.disabled=on||journeyIdlePending;dreamButton.setAttribute('aria-pressed',String(on));dreamStop.querySelector('span:not(.journeyActionOrb)').textContent=w[4];dreamStop.setAttribute('aria-label',w[4]);dreamStop.title=w[4];dreamStop.disabled=!on||journeyIdlePending;dreamStop.setAttribute('aria-pressed',String(!on));dreamHero.hidden=!id;if(!id){dreamHeroImg.removeAttribute('src');dreamKey=''}
  const artKey=[id,pet,form,on,journeyRegion,routeMotionPreference.matches].join(':');
  if(id&&artKey!==dreamKey){
   dreamKey=artKey;let src='assets/portraits/'+id+'.png?v=68',mirror=false;
@@ -442,7 +439,7 @@ function returnFromBattle(autoComplete=false,winner=null){
  if(shouldContinue&&active&&!C.journeyLocation(data).practice&&C.journeyTotal(data)===before+1){
   selected=data.stageCleared+1;autoUI();window.BattleNav?.onReturn(true);
   autoNext=setTimeout(()=>{autoNext=0;if(autoMode&&active&&!isFighting){selected=data.stageCleared+1;fight()}},1150);
- }else{autoMode=false;window.BattleNav?.onReturn(false);autoUI();if(active&&!isFighting)refreshStats()}
+ }else{autoMode=false;window.BattlePacks?.releaseInactive?.();window.BattleNav?.onReturn(false);autoUI();if(active&&!isFighting)refreshStats()}
 }
 window.addEventListener('popstate',()=>{if(battleFrame)returnFromBattle()});
 function restoreJourney(){try{data=C.loadPersisted(localStorage,'mengbeast-city-v2-state');header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY);sessionStorage.removeItem(ROUND_KEY);sessionStorage.removeItem(CONTEXT_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=C.journeyLocation(data).practice?Math.max(1,Math.min(20,n)):C.journeyContext(data).stage;render()}

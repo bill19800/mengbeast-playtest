@@ -7,7 +7,7 @@ const waveSelector='#drawer .roster .card[data-id="32"],#drawer .appearanceCard[
 const waveForm=card=>Number(card.dataset.id||card.dataset.appearance)===32&&!!C.activePureForm(data,32,card.dataset.petKey||C.primaryIndividual(32));const observed=new Set(),visible=new Set(),live=new Map(),cache=new Map();
 const labels={zh:['战队','当前参战'],en:['Team','In battle'],ja:['戦隊','戦闘中'],ko:['전투팀','참전 중']};
 const local=()=>labels[lang]||labels.en;
-let scanTimer=0,lastDraw=0,raf=0;
+let scanTimer=0,lastDraw=0,raf=0,cacheRelease=0;
 function currentTeam(){
  try{const s=window.BattleNav?.getFrame()?.contentWindow?.battleSnapshot?.();if(s?.lockedInstances&&['run','done'].includes(s.phase))return {live:true,ids:new Set(s.lineup),keys:new Set(s.lineup.map(id=>s.lockedInstances[id]).filter(Boolean))}}catch{}
  const state=C.loadPersisted(localStorage),read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
@@ -41,8 +41,7 @@ function start(card){
  }
  const form=art?.querySelector('.formCardCreature');
  if(form){p.img=form;p.originalSrc=form.getAttribute('src');form.src='assets/forms/25/front-idle.webp?v=85';card.dataset.idleMode='form-webp';return}
- if(id>=105){const im=card.querySelector('picture img,img');if(im&&[105,106,107].includes(id)){p.img=im;p.originalSrc=im.getAttribute('src');im.src='assets/special-tribes/'+id+'/front-idle.webp?v=82-sacred-idle';card.dataset.idleMode='sacred-webp';return}
- if(im){p.img=im;im.classList.add('petIdleBreath');const oldStop=p;card.dataset.idleMode='breath';p.specialBreath=true;return}}
+ if([105,106,107,108].includes(id)){card.dataset.idleMode='disabled';return}
  if(id===25&&window.Mage25?.ready){card.dataset.idleMode='loading';Mage25.ready.then(ok=>{if(live.get(card)!==p)return;if(!ok){breathing(p);return}canvas(p);p.draw='mage';card.dataset.idleMode='mage-seeds';scheduleTick()}).catch(()=>breathing(p));return}
  if(id===26&&window.RootEyes){card.dataset.idleMode='loading';image('assets/root-wait-card-atlas.webp?v=56').then(im=>{if(live.get(card)!==p)return;p.asset=im;canvas(p);p.draw='root';card.dataset.idleMode='root-wait';scheduleTick()}).catch(()=>breathing(p));return}
  if(id===27&&window.Flower27FX){card.dataset.idleMode='loading';image('assets/portraits/27.png?v=56').then(im=>{if(live.get(card)!==p)return;p.asset=im;canvas(p);p.draw='flower';card.dataset.idleMode='flower-petals';scheduleTick()}).catch(()=>breathing(p));return}
@@ -59,18 +58,19 @@ function draw(now){raf=0;const jobs=[...live.values()].filter(p=>p.draw&&p.card.
  }}raf=requestAnimationFrame(draw)}
 const observer=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting&&e.intersectionRatio>=.18)visible.add(e.target);else visible.delete(e.target)}reconcile()},{threshold:[0,.18,.5,1]});
 function scan(){
- scanTimer=0;const current=new Set([...document.querySelectorAll(selector),...document.querySelectorAll(windSelector),...[...document.querySelectorAll(waveSelector)].filter(waveForm)]);for(const card of observed)if(!current.has(card)){observer.unobserve(card);visible.delete(card);observed.delete(card);stop(card)}
- const team=currentTeam();for(const b of document.querySelectorAll('#drawer[data-panel=codex] .roster .card[data-id],.ownedPetDetail .petDetailCard'))badge(b,team);for(const card of current){if(!observed.has(card)){card.dataset.idleMode="still";observed.add(card);observer.observe(card)}}
+ scanTimer=0;const drawer=document.getElementById('drawer'),modal=document.querySelector('.ownedPetDetail[open]'),eligible=card=>!!(modal?.contains(card)||(!drawer?.hidden&&drawer?.contains(card)));const current=new Set([...document.querySelectorAll(selector),...document.querySelectorAll(windSelector),...[...document.querySelectorAll(waveSelector)].filter(waveForm)].filter(eligible));for(const card of observed)if(!current.has(card)){observer.unobserve(card);visible.delete(card);observed.delete(card);stop(card)}
+ const badges=document.querySelectorAll('#drawer:not([hidden])[data-panel=codex] .roster .card[data-id],.ownedPetDetail[open] .petDetailCard');if(badges.length){const team=currentTeam();for(const b of badges)badge(b,team)}for(const card of current){if(!observed.has(card)){card.dataset.idleMode="still";observed.add(card);observer.observe(card)}}
+ if(!current.size){if(!cacheRelease&&cache.size)cacheRelease=setTimeout(()=>{cacheRelease=0;if(!observed.size)cache.clear()},1000)}else if(cacheRelease){clearTimeout(cacheRelease);cacheRelease=0}
  reconcile()
 }
 function reconcile(){
  const modal=document.querySelector('dialog[open]'),allowed=[...visible].filter(card=>card.isConnected&&(!modal?card.closest('#drawer')&&!document.querySelector('#drawer').hidden:modal.classList.contains('ownedPetDetail')&&modal.contains(card)));
- const want=new Set(motion.matches||document.hidden?[]:allowed.slice(0,15));
+ const cityVisible=!document.hidden&&(window.BattleNav?.isCityOpen()||document.body.dataset.journey!=='open'&&!window.Journey?.isFighting());const want=new Set(motion.matches||!cityVisible?[]:allowed.slice(0,15));
  for(const card of [...live.keys()])if(!want.has(card)){const p=live.get(card);if(p?.specialBreath)p.img?.classList.remove('petIdleBreath');stop(card)}
  for(const card of want)start(card)
 }
 function schedule(){if(!scanTimer)scanTimer=setTimeout(scan,100)}
-new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
-motion.addEventListener?.('change',reconcile);document.addEventListener('visibilitychange',reconcile);window.addEventListener('storage',schedule);window.addEventListener('teamsettingschange',schedule);setInterval(()=>{if(observed.size||opened==='codex')schedule()},650);scan();
+new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','data-journey','data-battle-browse']});
+motion.addEventListener?.('change',reconcile);document.addEventListener('visibilitychange',reconcile);window.addEventListener('storage',schedule);window.addEventListener('teamsettingschange',schedule);window.addEventListener('battlecityvisibility',schedule);window.addEventListener('pagehide',()=>{for(const card of [...live.keys()])stop(card);if(raf)cancelAnimationFrame(raf);raf=0});window.addEventListener('pageshow',schedule);setInterval(()=>{if(observed.size||opened==='codex')schedule()},650);scan();
 window.PetCardIdle={refresh:schedule,stats:()=>({observed:observed.size,visible:visible.size,active:live.size,canvas:[...live.values()].filter(x=>x.draw).length})};
 })();

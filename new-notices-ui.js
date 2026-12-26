@@ -14,11 +14,11 @@ function mark(el,on){
 function ignorePetButton(has){
  const heading=document.getElementById('panelHead');let b=heading?.querySelector('.ignoreNewPets');if(!heading||opened!=='codex'||codexEntry!=='owned'||!has){b?.remove();return}
  const text=({zh:'忽略所有新宠提醒',en:'Dismiss all new pet notices',ja:'新しい萌獣の通知をすべて消す',ko:'새 몬스터 알림 모두 무시'})[lang]||'Dismiss all new pet notices';
- if(!b){b=document.createElement('button');b.type='button';b.className='ignoreNewPets';b.innerHTML='<span aria-hidden="true"><i></i><b></b></span>';b.onclick=()=>{const pending=N.list('pet').map(id=>({id,tokens:N.tokens('pet',id)}));for(const item of pending)N.read('pet',item.id,item.tokens);schedule()};heading.insertBefore(b,document.getElementById("close"))}
+ if(!b){b=document.createElement('button');b.type='button';b.className='ignoreNewPets';b.innerHTML='<span aria-hidden="true"><i></i><b></b></span>';b.onclick=()=>{const pending=N.list('pet').filter(id=>window.CityState?.FEATURES?.sacred===true||!/^p-(105|106|107|108)$/.test(id)).map(id=>({id,tokens:N.tokens('pet',id)}));for(const item of pending)N.read('pet',item.id,item.tokens);schedule()};heading.insertBefore(b,document.getElementById("close"))}
  b.title=text;b.setAttribute('aria-label',text)
 }
 function refresh(){
- queued=false;const pets=N.count('pet')>0,items=N.count('item')>0,tasks=N.count('task')>0,eggs=N.count('item','eggs')>0,gems=N.count('item','gems')>0,spirits=N.count('item','spirits')>0;
+ queued=false;const features=window.CityState?.FEATURES||{},activeItem=id=>(!id.startsWith('weapons:')||features.weapons===true)&&(!id.startsWith('spirits:')||features.guardians===true)&&(id!=='eggs:sacred'||features.sacred===true),activePet=id=>features.sacred===true||!/^p-(105|106|107|108)$/.test(id);const pets=N.list('pet').some(activePet),items=N.list('item').some(activeItem),tasks=N.list('task').some(id=>id!=='sacredLogin'||features.sacred===true),eggs=N.list('item','eggs').some(activeItem),gems=N.count('item','gems')>0,spirits=features.guardians===true&&N.count('item','spirits')>0;
  for(const nav of document.querySelectorAll('#bottom,#battleNav')){
   mark(nav.querySelector('[data-nav=profile]'),pets);mark(nav.querySelector('[data-nav=bag]'),items);mark(nav.querySelector('[data-nav=egg]'),eggs);mark(nav.querySelector('[data-nav=shop]'),gems);
  }

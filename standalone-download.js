@@ -7,7 +7,7 @@ const words={
  ko:{title:'전체 게임 자료 (선택)',intro:'원본 그림, 애니메이션, 음악과 전투 자료를 받습니다. Wi-Fi를 권장합니다.',download:'전체 자료 받기',pause:'일시정지',pausing:'일시정지 중…',resume:'이어 받기',retry:'다시 시도',complete:'전체 다운로드 완료',loading:'다운로드 중',paused:'일시정지됨',checking:'브라우저 캐시 확인 중…',unsupported:'이 브라우저에서는 전체 캐시를 지원하지 않습니다. 온라인 플레이는 가능합니다.',error:'완료되지 않았습니다. 저장된 파일은 유지되며 다시 시도할 수 있습니다.',size:'전체 자료 크기',stored:'저장됨',files:'파일',space:'브라우저 예상 남은 공간',insufficient:'예상 공간이 부족합니다. 기기 공간을 확보한 후 다시 시도하세요.',caution:'현재 기기와 브라우저에만 저장됩니다. 시스템이 캐시를 지울 수 있습니다. 사이트 데이터를 지우면 게임 저장도 사라질 수 있으니 공간 확보를 위해 지우지 마세요.',refresh:'다시 확인',waiting:'페이지를 열어 두세요. 닫아도 나중에 이어 받을 수 있습니다.',controller:'완료 후에도 다운로드하면 게임을 다시 여세요.',unknown:'자료 크기를 읽을 수 없음',current:'현재 장 다운로드'}
 };
 const language=()=>((document.getElementById('lang')?.value||document.documentElement.lang||'en').split('-')[0]),W=()=>words[language()]||words.en;
-const approx=()=>({zh:'约214 MB · 建议预留300 MB',en:'About 214 MB · allow 300 MB',ja:'約214MB（300MBの空きを推奨）',ko:'약 214MB (300MB 여유 권장)'})[language()]||'About 214 MB · tap for details';
+const approx=()=>({zh:'约107 MB · 建议预留150 MB',en:'About 107 MB · allow 150 MB',ja:'約107MB（150MBの空きを推奨）',ko:'약 107MB (150MB 여유 권장)'})[language()]||'About 107 MB · tap for details';
 const fmt=n=>Number.isFinite(n)?(n>=1048576?(n/1048576).toFixed(1)+' MiB':n>=1024?Math.ceil(n/1024)+' KiB':Math.max(0,Math.floor(n))+' B'):'—';
 const nfmt=n=>Number.isFinite(n)?Math.floor(n).toLocaleString(language()):'—';
 let panel,state={supported:null,status:'checking'},busy=false,pausing=false,infoPending=null,epoch=0;

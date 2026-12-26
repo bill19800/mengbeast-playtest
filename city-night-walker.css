@@ -1,5 +1,0 @@
-/* Night-only decorative walker, never a map hotspot. */
-#cityNightWalker{position:absolute;z-index:1;width:4%;aspect-ratio:1;transform:translate(-50%,-87%);pointer-events:none!important;user-select:none;-webkit-user-select:none;isolation:isolate}
-#cityNightWalker img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none!important;-webkit-user-drag:none}
-.cityNightWalkerShadow{position:absolute;left:23%;right:23%;top:82%;height:8%;border-radius:50%;background:radial-gradient(ellipse,#41404d58,transparent 74%);pointer-events:none}
-#cityNightWalker[hidden],#world:not(.night) #cityNightWalker{display:none!important}
