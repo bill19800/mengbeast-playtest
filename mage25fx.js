@@ -88,15 +88,92 @@ function playPreview(target,kind='card',withSound=true){stopPreview();if(!target
  function tick(now){if(active!==p||!target.isConnected){stopPreview();return}let t=(now-start)/1000;if(t>=6.2){stopPreview();return}let n=Math.floor(t*(p.img?15:24));if(n!==last){last=n;if(kind==='card')card(c,sz,t,true);else{c.clearRect(0,0,sz,sz);paintActor(c,sz/2,sz*.89,sz*.68,t,'idle','down')}if(p.img)target.src=cv.toDataURL('image/webp',.9)}p.raf=requestAnimationFrame(tick)}tick(start)})
 }
 function sky(a){return{x:clamp(a.tx,335,565),y:605}}
-function under(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a||a.kind!=='tree'||a.age<1.12||!images['ancient-tree'])continue;let t=a.age,center=sky(a),growth=ease((t-1.12)/.88),fade=t>4.5?1-ease((t-4.5)/.65):1,baseY=center.y-12*Math.sin(t*1.4),x=center.x,w=665*(.18+.82*growth),im=u.form==='crystal-resonance'&&formImages['spectral-tree']||images['ancient-tree'],h=w*im.height/im.width;
+
+// Crystal form only: actual alpha-filled root tips in the approved 640×640 tree artwork.
+const crystalTips=[[190,518],[344,555],[355,580],[430,497],[455,532],[514,475],[570,487],[600,516]];
+
+let crystalSamplePixels=null;
+function sampleCrystal(anchor){
+ const im=formImages['spectral-tree'];if(!im)return [116,190,80];
+ if(!crystalSamplePixels){const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const q=cv.getContext('2d',{willReadFrequently:true});q.drawImage(im,0,0);crystalSamplePixels=q.getImageData(0,0,cv.width,cv.height).data}
+ const pixels=crystalSamplePixels,w=im.width,xx=anchor[0],yy=anchor[1];let sum=[0,0,0],n=0;
+ for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const k=((yy+dy)*w+xx+dx)*4;if(pixels[k+3]>190){for(let j=0;j<3;j++)sum[j]+=pixels[k+j];n++}}
+ return n?sum.map(v=>Math.round(v/n)):[116,190,80];
+}
+function crystalRibbon(points,base,tip,opacity=1,anchor=[344,555]){
+ if(points.length<2)return;
+ const color=sampleCrystal(anchor),p0=points[0],pn=points[points.length-1];
+ const hue=(rgb,a)=>'rgba('+rgb.map(v=>Math.round(clamp(v,0,255))).join(',')+','+a+')';
+ function ribbon(width,shift=0){
+  const left=[],right=[];
+  for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,t=i/(points.length-1),w=mix(base,tip,Math.pow(t,.78))*(1+.095*Math.sin(t*TAU*2.3+.7))*width;
+   const nx=-dy/len,ny=dx/len,off=mix(base,tip,t)*shift;
+   left.push([p.x+nx*(w/2+off),p.y+ny*(w/2+off)]);right.push([p.x+nx*(-w/2+off),p.y+ny*(-w/2+off)]);
+  }
+  const poly=left.concat(right.reverse());ctx.beginPath();const last=poly[poly.length-1],first=poly[0];ctx.moveTo((last[0]+first[0])/2,(last[1]+first[1])/2);
+  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}ctx.closePath();
+ }
+ ctx.save();ctx.globalAlpha*=opacity;ctx.lineJoin='round';ctx.lineCap='round';
+ const body=ctx.createLinearGradient(p0.x,p0.y,pn.x,pn.y);
+ body.addColorStop(0,hue(color,.82));body.addColorStop(.16,'rgba(35,144,76,.84)');body.addColorStop(.47,'rgba(94,187,76,.86)');body.addColorStop(.76,'rgba(56,153,70,.82)');body.addColorStop(1,'rgba(148,213,93,.83)');
+ // One soft translucent jade body, without an outline or parallel rigid stripes.
+ ribbon(1);ctx.shadowColor='rgba(151,225,110,.27)';ctx.shadowBlur=3;ctx.fillStyle=body;ctx.fill();ctx.shadowBlur=0;
+ const inner=ctx.createLinearGradient(p0.x,p0.y,pn.x,pn.y);
+ inner.addColorStop(0,hue(color,.48));inner.addColorStop(.25,'rgba(197,232,113,.42)');inner.addColorStop(.53,'rgba(213,237,139,.56)');inner.addColorStop(.80,'rgba(175,220,99,.34)');inner.addColorStop(1,'rgba(222,242,154,.40)');
+ // Soft single vein, varying its position slightly like the luminous veins in the source tree.
+ ribbon(.40,-.10);ctx.filter='blur(1.6px)';ctx.fillStyle=inner;ctx.fill();ctx.filter='none';
+ ctx.restore();
+}
+function crystalCoil(c,u,b,jump,state,back=false){
+ const v=u.mageRoot;if(!v?.wood||!state?.units.some(a=>a.key===v.source&&a.form==='crystal-resonance'))return false;
+ const gr=ease((v.total-v.left)/.65),alpha=clamp(v.left/.35)*.68;if(gr<=0)return true;
+ const side=u.id%2?1:-1;ctx=c;c.save();c.globalAlpha=alpha;c.translate(u.x,u.y-jump);c.scale(side*b/105,b/105);
+ // Branches are one irregular climbing helix: front segments are painted after the animal,
+ // rear segments are painted before it so only their side tips remain visible.
+ const coils=[
+ {back:false,start:0,end:.30,width:14,tip:9,curve:[[[0,5],[-21,14],[-58,9],[-56,-13]]]},
+ {back:true,start:.22,end:.53,width:10,tip:7,curve:[[[-56,-13],[-57,-31],[15,-39],[46,-26]]]},
+ {back:false,start:.44,end:.79,width:9,tip:5,curve:[[[46,-26],[56,-10],[-14,-18],[-39,-36]]]},
+ {back:true,start:.70,end:.93,width:6,tip:3.5,curve:[[[-39,-36],[-51,-48],[6,-50],[30,-44]]]},
+ {back:false,start:.86,end:1,width:4.5,tip:1.4,curve:[[[30,-44],[44,-37],[17,-29],[6,-38]]]}
+ ];
+ for(const a of coils)if(a.back===back&&gr>a.start)crystalRibbon(curvePoints(a.curve,clamp((gr-a.start)/(a.end-a.start))),a.width,a.tip,1,[344,555]);
+ c.restore();return true;
+}
+function crystalTree(c,state,u,a){
+ const im=formImages['spectral-tree'];if(!im)return false;
+ const t=a.age,growth=ease((t-1.12)/.88),fade=t>4.5?1-ease((t-4.5)/.65):1;
+ const x=clamp(a.tx,325,575),baseY=790,w=620*(.18+.82*growth),h=w*im.height/im.width,ox=x-w/2,oy=baseY-h;
+ const visible=fade*(.14+.50*growth);
+ const grow=ease((t-1.62)/Math.max(.2,a.impact-1.62));
+ if(grow>0){
+  const targets=(a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0&&(v.mageRoot?.source===u.key||!a.hit)):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=240)).sort((a,b)=>a.x-b.x);
+  const unused=crystalTips.slice();
+  for(const [i,v] of targets.entries()){
+   const anchor=unused.reduce((a,b)=>!a||Math.abs(ox+b[0]*w/640-v.x)<Math.abs(ox+a[0]*w/640-v.x)?b:a,null)||crystalTips[i%crystalTips.length];
+   unused.splice(unused.indexOf(anchor),1);
+   const sx=ox+anchor[0]*w/640,sy=oy+anchor[1]*h/640,ex=v.x,ey=v.y+5;
+   const dx=ex-sx,dy=ey-sy,amp=Math.min(93,46+Math.abs(dy)*.10),side=i%2?1:-1;
+   const pathAt=q=>({x:mix(sx,ex,q)+side*amp*Math.sin(Math.PI*q)*(Math.sin(q*TAU-.48)*.83+.23),y:mix(sy,ey,q)+side*16*Math.sin(q*TAU)*Math.sin(Math.PI*q)});
+   const points=Array.from({length:Math.max(3,Math.ceil(64*grow))+1},(_,j)=>pathAt(grow*j/Math.max(3,Math.ceil(64*grow))));
+   crystalRibbon(points,30*(.45+.55*growth),9,visible*.98,anchor);
+   // A modest single side branch tapers out from the trunk; continuous organic curve.
+   if(grow>.48&&points.length>18){const j=Math.floor(points.length*.48),p=points[j],q=points[Math.min(points.length-1,j+5)],vx=q.x-p.x,vy=q.y-p.y,branch=[[[p.x,p.y],[p.x+vx*.42-side*13,p.y+vy*.60],[p.x+vx*.82-side*33,p.y+vy*1.38],[p.x+vx*.5-side*43,p.y+vy*2.1]]];crystalRibbon(curvePoints(branch,ease((grow-.48)/.52)),12,1.2,visible*.78,anchor)}
+  }
+ }
+ // Paint the original tree last: its opaque root tips cover extension seams exactly.
+ c.save();c.globalAlpha=visible;c.drawImage(im,ox,oy,w,h);c.restore();return true;
+}
+
+function under(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a||a.kind!=='tree'||a.age<1.12||!images['ancient-tree'])continue;if(u.form==='crystal-resonance'&&crystalTree(c,state,u,a))continue;let t=a.age,center=sky(a),growth=ease((t-1.12)/.88),fade=t>4.5?1-ease((t-4.5)/.65):1,baseY=center.y-12*Math.sin(t*1.4),x=center.x,w=665*(.18+.82*growth),im=u.form==='crystal-resonance'&&formImages['spectral-tree']||images['ancient-tree'],h=w*im.height/im.width;
  let spread=ease((t-1.6)/.5);if(spread>0){let vs=a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=240);
  vs.forEach((v,i)=>{let sx=x+(i-(vs.length-1)/2)*45,sy=baseY-56,points=[];for(let n=0;n<=40;n++){let q=n/40*spread;points.push({x:mix(sx,v.x,q)+Math.sin(q*Math.PI*2.2+i*.65)*36*Math.sin(q*Math.PI),y:mix(sy,v.y-5,q)})}c.save();c.globalAlpha=fade*.64;organicRoot(points,20,7,true);c.restore()})}
  c.save();c.globalAlpha=fade*(.14+.50*growth);c.filter='saturate(.83) brightness(1.14)';c.drawImage(im,x-w/2,baseY-h,w,h);c.restore()
  }}
-function wrap(c,u,b,jump=0){let v=u.mageRoot;if(!v)return false;ctx=c;let gr=ease((v.total-v.left)/.52),alpha=clamp(v.left/.35)*(v.wood?.64:1);if(gr<=0)return true;let side=u.id%2?1:-1;
+function wrap(c,u,b,jump=0,state=null){let v=u.mageRoot;if(!v)return false;ctx=c;const crystal=!!(v.wood&&state?.units.some(a=>a.key===v.source&&a.form==='crystal-resonance'));let gr=ease((v.total-v.left)/.52),alpha=clamp(v.left/.35)*(v.wood?.64:1);if(gr<=0)return true;let side=u.id%2?1:-1;
  c.save();c.globalAlpha=alpha;c.translate(u.x,u.y-jump);c.scale(side*b/105,b/105);
  const first=[[[0,8],[-15,13],[-67,12],[-60,-8]],[[-60,-8],[-52,-26],[7,-15],[42,-22]],[[42,-22],[56,-28],[41,-42],[25,-44]]],second=[[[3,8],[40,12],[65,2],[53,-15]],[[53,-15],[39,-35],[-34,-24],[-42,-40]],[[-42,-40],[-53,-51],[-25,-62],[-14,-53]]];
- organicRoot(curvePoints([[[0,8],[-9,20],[-41,23],[-70,17]]],gr),v.wood?15:9,2,v.wood);organicRoot(curvePoints(first,gr),v.wood?16:11,2.5,v.wood);organicRoot(curvePoints(second,clamp((gr-.13)/.87)),v.wood?14:9,2,v.wood);c.restore();return true
+ if(crystal){c.restore();return crystalCoil(c,u,b,jump,state,false)}else{organicRoot(curvePoints([[[0,8],[-9,20],[-41,23],[-70,17]]],gr),v.wood?15:9,2,v.wood);organicRoot(curvePoints(first,gr),v.wood?16:11,2.5,v.wood);organicRoot(curvePoints(second,clamp((gr-.13)/.87)),v.wood?14:9,2,v.wood);}c.restore();return true
 }
 function arc(a,b,p,h=85){return{x:mix(a.x,b.x,p),y:mix(a.y,b.y,p)-Math.sin(p*Math.PI)*h}}
 function above(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a)continue;let t=a.age,sign=a.face==='left'?-1:1,target=state.units.find(v=>v.key===a.target&&v.hp>0),dest={x:target?.x??a.tx,y:(target?.y??a.ty)-45};
@@ -108,5 +185,5 @@ function above(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u
 }
 for(const ev of ['pointerdown','touchend','click','keydown'])document.addEventListener(ev,unlock,{capture:true,passive:true});
 function staticIcon(){if(!tiles.length)return null;const cv=document.createElement('canvas');cv.width=cv.height=320;paintActor(cv.getContext('2d'),160,286,215,0,null,'down');return cv.toDataURL('image/webp',.95)}
-g.Mage25={ready:core,staticIcon,prepareBattle,drawActor,paintActor,paintForm,beginWait,stopWait,playPreview,stopPreview,under,above,wrap,sounds,unlock,stats:()=>({loaded:Object.keys(buffers).length,running:ac?.state,playing:playing.size,walk:Object.keys(walkTiles).length})};
+g.Mage25={ready:core,staticIcon,prepareBattle,drawActor,paintActor,paintForm,beginWait,stopWait,playPreview,stopPreview,under,above,wrap,backWrap:(c,u,b,jump,state)=>crystalCoil(c,u,b,jump,state,true),sounds,unlock,stats:()=>({loaded:Object.keys(buffers).length,running:ac?.state,playing:playing.size,walk:Object.keys(walkTiles).length})};
 })(window);
