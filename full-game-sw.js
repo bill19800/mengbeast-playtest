@@ -1,7 +1,7 @@
 /* Full game resources: exact verified release cache, no player data. */
 'use strict';
-const VERSION='119-full-download-v1',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
-const base=new URL(self.registration.scope),manifestURL=new URL('full-game-manifest.json',base).href;
+const VERSION='120-standalone-download-v1',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
+const base=new URL(self.registration.scope),manifestURL=new URL('full-game-manifest-L120.json',base).href;
 const own=base.pathname==='/mengbeast-playtest/'&&(base.hostname==='bill19800.github.io'||base.hostname==='127.0.0.1'||base.hostname==='localhost');
 const clientsMode=new Map();let manifestPromise;
 const safe=p=>typeof p==='string'&&p.length>0&&!p.startsWith('/')&&!/[\\?#]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
@@ -27,7 +27,7 @@ self.addEventListener('message',e=>{if(!own||e.data?.type!=='FULL_GAME_WHO')retu
 self.addEventListener('fetch',e=>{
  if(!own||!['GET','HEAD'].includes(e.request.method))return;const u=new URL(e.request.url);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;let path;try{path=decodeURIComponent(u.pathname.slice(base.pathname.length));if(!path||path.endsWith('/'))path+='index.html'}catch{return}if(!safe(path)||path.startsWith('__full_game_'))return;
  // The manifest is immutable for this worker; future code must register a new version.
- if(path==='full-game-manifest.json'){e.respondWith(network(e.request,3500).catch(async()=>await(await caches.open(CACHE)).match(manifestURL)||unavailable()));return}
+ if(path==='full-game-manifest-L120.json'){e.respondWith(network(e.request,3500).catch(async()=>await(await caches.open(CACHE)).match(manifestURL)||unavailable()));return}
  e.respondWith((async()=>{
   let m;try{m=await manifest()}catch{return network(e.request).catch(()=>unavailable())}const f=m.files[path];if(!f)return network(e.request).catch(()=>unavailable());
   const nav=e.request.mode==='navigate',asset=path.startsWith('assets/'),id=e.resultingClientId||e.clientId;
