@@ -493,6 +493,18 @@ function requestIdleAction(action){if(idleActionTask)return idleActionTask;
 }
 window.addEventListener('storage',e=>{if(e.key===lsKey){idleStorageDirty=true;idleTick()}});
 window.RealmStones?.init({state:()=>data,lang:()=>lang,player:playerName,name:creatureName,canClick:()=>!swipe,close:()=>{if(opened)close()}});idleTick();setInterval(idleTick,1000);applyLang(lang);checkSacredLogin();document.addEventListener('visibilitychange',checkSacredLogin);window.addEventListener('focus',checkSacredLogin);if(receivedTrialGift)setTimeout(()=>notify(({zh:"试玩礼包到账：10,000积分 + 1,000传说蛋",en:"Playtest gift: 10,000 points + 1,000 legendary eggs",ja:"試遊ギフト：10,000ポイント＋伝説の卵1,000個",ko:"체험 선물: 10,000점 + 전설 알 1,000개"})[lang]),450);
+// Claim once after birth, with the same cross-tab lock as win/idle settlements.
+let wechatGiftTask=null;
+function claimWeChatCoinGift(){
+ if(wechatGiftTask)return wechatGiftTask;
+ wechatGiftTask=IdleSettlement.exclusive(()=>{const latest=C.loadPersisted(localStorage,lsKey);if(latest.birth?.status!=='complete')return false;
+  const grant=C.applyWeChatCoinGift(latest);if(grant)C.persist(localStorage,lsKey,latest);
+  if(grant||latest.wechatCoinGiftL114&&!data.wechatCoinGiftL114){data=latest;header();if(opened)renderPanel();}
+  if(grant)setTimeout(()=>notify(({zh:'\u5fae\u4fe1\u670b\u53cb\u793c\u7269\uff1a100,000\u91d1\u5e01\u5df2\u5230\u8d26',en:'Friend gift: +100,000 coins',ja:'\u53cb\u9054\u30ae\u30d5\u30c8\uff1a100,000\u30b3\u30a4\u30f3\u3092\u7372\u5f97',ko:'\uce5c\uad6c \uc120\ubb3c: 100,000 \ucf54\uc778 \uc9c0\uae09'})[lang]||'Friend gift: +100,000 coins'),1100);
+  return grant;
+ }).catch(e=>{console.warn('Friend gift synchronization:',e.message);return false}).finally(()=>{wechatGiftTask=null});return wechatGiftTask;
+}
+claimWeChatCoinGift();window.addEventListener('focus',()=>{if(!data.wechatCoinGiftL114)claimWeChatCoinGift()});
 const resumePanel=new URLSearchParams(location.search).get('show'),resumeCodex=['codex','profile'].includes(resumePanel);
 requestAnimationFrame(()=>{
  let saved=null;if(resumeCodex){try{saved=JSON.parse(sessionStorage.getItem('mengbeast-skill-return'));sessionStorage.removeItem('mengbeast-skill-return')}catch{}}
