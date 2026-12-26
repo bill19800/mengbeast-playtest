@@ -6,7 +6,7 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
@@ -61,12 +61,78 @@ $('journeyResources').replaceWith(worldMapButton);
 const worldMapDialog=document.createElement('dialog');worldMapDialog.id='journeyWorldMapDialog';worldMapDialog.setAttribute('aria-labelledby','worldMapTitle');
 worldMapDialog.innerHTML='<header class="worldMapHead"><div><h2 id="worldMapTitle"></h2><p id="worldMapCurrent"></p></div><button type="button" id="worldMapX" aria-label="Close">×</button></header><div class="worldMapHero"><img src="assets/journey/world-globe.svg?v=78-worldmap" alt="" draggable="false"></div><div id="worldMapRegions"></div><p id="worldMapNote"></p><button type="button" class="action secondary" id="worldMapClose"></button>';
 document.body.append(worldMapDialog);
+
+// User-initiated bootstrap download: exact canonical battle lineup and current encounter only.
+// This never starts a battle, changes stage, writes player progress, or starts automatically.
+const bootstrapWords={
+ zh:{start:'预下载',cancel:'取消下载',retry:'重试下载',ready:'已预下载',loading:'下载中',failed:'部分资源尚未下载，点重试继续',desc:'提前下载当前章节场景及基础战斗素材，下次进入更快。',cancelled:'已取消，可继续下载',unavailable:'资源预下载暂不可用',cache:'缓存可能由浏览器清理'},
+ en:{start:'Download first',cancel:'Cancel',retry:'Retry download',ready:'Preloaded',loading:'Downloading',failed:'Some files are missing. Retry to continue.',desc:'Preload this chapter scenery and essential battle assets before battling.',cancelled:'Cancelled. Download again anytime.',unavailable:'Downloads unavailable',cache:'Browser may clear cached files'},
+ ja:{start:'先にダウンロード',cancel:'中止',retry:'再試行',ready:'取得済み',loading:'ダウンロード中',failed:'未取得のファイルがあります。再試行してください。',desc:'現在の章の風景と基本戦闘素材を先に取得します。',cancelled:'中止しました。再取得できます。',unavailable:'ダウンロードできません',cache:'ブラウザがキャッシュを消去する場合があります'},
+ ko:{start:'미리 받기',cancel:'취소',retry:'다시 받기',ready:'다운로드 완료',loading:'다운로드 중',failed:'받지 못한 파일이 있습니다. 다시 시도하세요.',desc:'현재 장의 배경과 기본 전투 자료를 미리 받습니다.',cancelled:'취소했습니다. 다시 받을 수 있습니다.',unavailable:'다운로드를 사용할 수 없습니다',cache:'브라우저가 캐시를 삭제할 수 있습니다'}
+};
+const bootW=()=>bootstrapWords[lang]||bootstrapWords.en;
+const bootstrapQuick=document.createElement('button');bootstrapQuick.id='journeyDownloadQuick';bootstrapQuick.type='button';bootstrapQuick.innerHTML='<span aria-hidden="true">↓</span><b></b><small hidden></small>';
+document.getElementById('journeyHead').append(bootstrapQuick);
+const bootstrapPanel=document.createElement('section');bootstrapPanel.id='worldMapDownload';bootstrapPanel.innerHTML='<div><strong></strong><small></small><progress max="1" value="0" hidden></progress><p role="status" aria-live="polite"></p></div><button type="button"></button>';
+worldMapDialog.querySelector('.worldMapHead').after(bootstrapPanel);
+let bootstrapState={status:'idle',done:0,total:0,bytes:0,totalBytes:0,failed:0},bootstrapController=null,bootstrapKey='';
+const bootstrapStorage=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
+function bootstrapTeam(d,region){
+ const B=window.Battle,eligible=B.roster.filter(x=>d.owned.includes(x.id)&&(x.id!==47||C.combatReady(47))),borrowed=eligible.length<5;
+ if(borrowed)eligible.push(...B.roster.filter(x=>x.id>=25&&x.id<=30&&!eligible.some(y=>y.id===x.id)));
+ const ids=eligible.map(x=>x.id),valid=(id,key,trial=false)=>d.owned.includes(id)?C.validIndividual(d,id,key):trial&&id>=25&&id<=30&&key===C.primaryIndividual(id);
+ for(const k of borrowed?['mengbeast-party-formation-v1','mengbeast-trial-party-formation-v1']:['mengbeast-party-formation-v1']){
+  const raw=bootstrapStorage(k),trial=k==='mengbeast-trial-party-formation-v1',formation=B.validatePartyFormation(raw,trial?ids:d.owned,region);
+  if(formation&&formation.ids.every(id=>ids.includes(id)&&valid(id,raw.instances?.[id]??C.primaryIndividual(id),trial)))return {ids:formation.ids,instances:Object.fromEntries(formation.ids.map(id=>[id,raw.instances?.[id]??C.primaryIndividual(id)]))};
+ }
+ const old=bootstrapStorage('mengbeast-lineup-v24'),prior=bootstrapStorage('mengbeast-lineup-instances-v1')||{},legal=list=>B.validParty(list)&&list.every(id=>ids.includes(id)),chosen=legal(old)?old:legal(B.defaultParty)?B.defaultParty:ids.slice(0,5);
+ return {ids:chosen,instances:Object.fromEntries(chosen.map(id=>[id,valid(id,prior[id],borrowed)?prior[id]:C.primaryIndividual(id)]))};
+}
+function bootstrapContext(){
+ const d=C.loadPersisted(localStorage),ctx=C.journeyContext(d,selected),team=bootstrapTeam(d,ctx.region);
+ const encounter=C.journeyEncounter(d,team.ids,ctx.stage,ctx.round,team.instances,ctx);
+ const ids=[...new Set([...team.ids,...(encounter?.members||[]).map(x=>x.id)])];
+ const paths=window.MobileBattleAssets?.pathsFor(ctx.region,ids)||[];
+ return {paths,key:ctx.region+'|'+paths.slice().sort().join('|')};
+}
+function showBootstrap(){
+ const w=bootW(),s=bootstrapState,loading=s.status==='loading',ready=s.status==='ready',retry=s.status==='retry',cancelled=s.status==='cancelled';
+ const label=loading?w.cancel:ready?w.ready:retry?w.retry:w.start;
+ const count=s.total?s.done+'/'+s.total:'',amount=s.totalBytes?(' · '+Math.ceil(s.bytes/1024)+'/'+Math.ceil(s.totalBytes/1024)+' KB'):'';
+ bootstrapQuick.dataset.status=s.status;bootstrapQuick.querySelector('span').textContent=ready?'✓':loading?'×':'↓';bootstrapQuick.querySelector('b').textContent=loading?count||w.loading:label;
+ bootstrapQuick.querySelector('small').hidden=!loading;bootstrapQuick.querySelector('small').textContent=w.cancel;
+ bootstrapQuick.title=loading?w.loading+' '+count:w.desc;bootstrapQuick.setAttribute('aria-label',label+(loading?' '+count:''));
+ const btn=bootstrapPanel.querySelector('button');btn.textContent=label;bootstrapPanel.querySelector('strong').textContent=w.start;
+ bootstrapPanel.querySelector('small').textContent=w.desc;
+ const progress=bootstrapPanel.querySelector('progress');progress.hidden=s.status==='idle'||!s.total;progress.max=s.total||1;progress.value=s.done||0;
+ bootstrapPanel.querySelector('p').textContent=loading?w.loading+' '+count+amount:ready?w.ready+' '+count+amount+' · '+w.cache:retry?w.failed:cancelled?w.cancelled:'';
+ const disabled=!window.MobileBattleAssets||isFighting||autoMode||modeSelectionPending;
+ btn.disabled=bootstrapQuick.disabled=disabled;
+}
+function refreshBootstrap(){
+ if(bootstrapState.status==='ready'){try{if(bootstrapContext().key!==bootstrapKey){bootstrapState={status:'idle',done:0,total:0,bytes:0,totalBytes:0,failed:0};bootstrapKey=''}}catch{}}
+ showBootstrap();
+}
+async function downloadBootstrap(){
+ if(bootstrapController){bootstrapController.abort();return}
+ if(!window.MobileBattleAssets||isFighting||autoMode||modeSelectionPending)return;
+ let plan;try{plan=bootstrapContext()}catch{bootstrapState={status:'retry',done:0,total:0,bytes:0,totalBytes:0,failed:1};showBootstrap();return}
+ if(!plan.paths.length){bootstrapState={status:'retry',done:0,total:0,bytes:0,totalBytes:0,failed:1};showBootstrap();return}
+ const controller=new AbortController();bootstrapController=controller;bootstrapKey=plan.key;bootstrapState={status:'loading',done:0,total:plan.paths.length,bytes:0,totalBytes:0,failed:0};showBootstrap();
+ try{
+  const result=await window.MobileBattleAssets.prepare(plan.paths,p=>{if(bootstrapController===controller){bootstrapState=p;showBootstrap()}},{signal:controller.signal});
+  if(bootstrapController===controller){bootstrapState=result;showBootstrap()}
+ }catch(e){if(bootstrapController===controller){bootstrapState={...bootstrapState,status:controller.signal.aborted?'cancelled':'retry'};showBootstrap()}}
+ finally{if(bootstrapController===controller){bootstrapController=null;showBootstrap()}}
+}
+bootstrapQuick.onclick=downloadBootstrap;bootstrapPanel.querySelector('button').onclick=downloadBootstrap;
+
 const worldRegions=['water','forest','fire','sky','fantasy'];
 let worldMapRenderKey='',modeSelectionPending=false;
 function updateWorldMap(){
  const w=worldMapW(),loc=C.journeyLocation(data),cw=CW(),idx=loc.region==='water'?0:1,currentArea=w.regions[idx][1]+' · '+DW()[loc.difficulty]+(loc.pending?' · '+cw.practice:'');
  const globe='assets/journey/world-globe-'+(loc.region==='forest'?'forest-second':loc.explored.includes('forest')?'water':'water-first')+'.svg?v=109-chapter-order';if(worldMapIcon.getAttribute('src')!==globe)worldMapIcon.src=globe;
- worldMapButton.title=w.title;worldMapButton.setAttribute('aria-label',w.title+' · '+currentArea);
+ worldMapButton.title=w.title;worldMapButton.setAttribute('aria-label',w.title+' · '+currentArea);refreshBootstrap();
  if(!worldMapDialog.open)return;
  $('worldMapTitle').textContent=w.title;$('worldMapCurrent').textContent='✦ '+w.current+' · '+currentArea;$('worldMapNote').textContent=DW().note;$('worldMapClose').textContent=w.close;$('worldMapX').setAttribute('aria-label',w.close);
  worldMapDialog.querySelector('.worldMapHero img').src=globe;
@@ -124,7 +190,7 @@ function monitorAuto(frame){
 function toggleAuto(){if(autoMode){stopAuto();return}if(!active||isFighting||C.journeyLocation(data).practice)return;autoMode=true;selected=data.stageCleared+1;autoUI();fight()}
 
 function open(){window.BattlePacks?.warm(true,true);active=true;save();selected=C.journeyContext(data).stage;page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus()}
-function leave(){stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey="";markerLastTotal=-1;if(worldMapDialog.open)worldMapDialog.close();stopAuto();window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;window.GameMusic?.leaveJourney();stopSceneClock();page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
+function leave(){bootstrapController?.abort();stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey="";markerLastTotal=-1;if(worldMapDialog.open)worldMapDialog.close();stopAuto();window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;window.GameMusic?.leaveJourney();stopSceneClock();page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
 function drawNodes(){const loc=C.journeyLocation(data),current=loc.stage,practice=loc.practice,portraits=C.journeyPortraits(C.journeyRound(data),loc.difficulty);$('routeLine').setAttribute('points',(journeyRegion==='water'?waterTrace():points).map(p=>p.join(',')).join(' '));
  nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=!practice&&n<=data.stageCleared,avail=practice||n<=current,boss=n%5===0,b=document.createElement('button');if(cleared)return null;b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;const plan=C.journeyPlan(C.journeyRound(data),n,loc.difficulty);b.dataset.leader=String(portraits[i]);b.dataset.quality=String(plan.roster[plan.leaderIndex].quality);b.dataset.legend=String(plan.legend);b.disabled=!avail||isFighting||autoMode;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));if(practice||n===current){b.title=(practice?DW().practice:J('challenge'))+' '+stageLabel(n);b.setAttribute('aria-label',b.title)}const image=document.createElement('img');image.className='stagePortrait';image.src='assets/portraits/'+portraits[i]+'.png';image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');b.append(image);b.onclick=()=>{selected=n;showedReward='';render();if((practice||n===C.journeyContext(data).stage)&&!autoMode&&!isFighting)fight()};return b}).filter(Boolean));
 }
@@ -350,7 +416,7 @@ function refreshStats(){if(!active)return;syncChapterMap();syncRepresentative();
 // start the already-preloaded soundtrack in the existing, activated document.
 function fight(){
  window.RootIdlePreview?.stop();window.Mage25?.stopPreview();
- if(isFighting||modeSelectionPending)return;const expected=C.journeyContext(data,selected);if(!expected.practice&&selected!==expected.stage)return;
+ if(isFighting||modeSelectionPending)return;bootstrapController?.abort();const expected=C.journeyContext(data,selected);if(!expected.practice&&selected!==expected.stage)return;
  save();const live=C.loadPersisted(localStorage),context=C.journeyContext(live,selected);if(JSON.stringify(expected)!==JSON.stringify(context)){data=live;selected=context.stage;header();render();return}data=live;try{sessionStorage.setItem(RETURN_KEY,String(context.stage));sessionStorage.setItem(ROUND_KEY,String(context.round));sessionStorage.setItem(CONTEXT_KEY,JSON.stringify(context))}catch{return}
  isFighting=true;stopSceneClock();battleStartTotal=C.journeyTotal(data);autoUI();
  window.GameMusic?.enterBattle(context.region);

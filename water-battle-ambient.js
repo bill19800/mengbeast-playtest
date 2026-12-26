@@ -11,10 +11,13 @@ let state=null,observer=null,baseNode=null,lastError=null;
 function visible(){return document.body?.dataset.region==='water'&&!document.hidden}
 function clear(){state?.stop();state=null}
 function syncState(){if(state?.mode==='css-fallback')state.sync(visible());else state?.sync()}
-function fallback(arena,base,error){clear();document.getElementById('waterBattleAmbient')?.remove();lastError=String(error?.message||error||'canvas unavailable');try{state=policy.fallback(arena,base,'battle',lastError);state.src=base.currentSrc||base.src;syncState()}catch(e){lastError+='; '+String(e?.message||e)}}
+function assetPath(base){return String(base?.dataset.assetPath||base?.currentSrc||base?.src||'')}
+function fallback(arena,base,error){clear();document.getElementById('waterBattleAmbient')?.remove();lastError=String(error?.message||error||'canvas unavailable');try{state=policy.fallback(arena,base,'battle',lastError);state.src=assetPath(base);syncState()}catch(e){lastError+='; '+String(e?.message||e)}}
 function setup(){
  if(document.body?.dataset.region!=='water'){clear();return}
- const base=document.getElementById('ancientBase'),arena=document.getElementById('arena'),url=String(base?.currentSrc||base?.src||'');if(!base||!arena||!base.complete||base.naturalWidth!==900||base.naturalHeight!==1500||!/bubble-marsh\/base-soft/.test(url))return;
+ const base=document.getElementById('ancientBase'),arena=document.getElementById('arena'),url=assetPath(base);if(!base||!arena||!base.complete)return;
+ const width=base.naturalWidth,height=base.naturalHeight,original=width===900&&height===1500,mobile=width===360&&height===600;
+ if(!(/(?:^|\/)assets\/(?:mobile-bootstrap\/)?bubble-marsh\/base-soft\.webp(?:[?#]|$)/.test(url)||/^bubble-marsh\/base-soft\.webp(?:[?#]|$)/.test(url))||!(original||mobile))return;
  if(state&&state.src===url&&state.out.isConnected){syncState();return}clear();
  try{setupCanvas(arena,base,url);lastError=null}catch(e){fallback(arena,base,e)}
 }

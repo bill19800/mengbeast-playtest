@@ -185,5 +185,5 @@ function above(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u
 }
 for(const ev of ['pointerdown','touchend','click','keydown'])document.addEventListener(ev,unlock,{capture:true,passive:true});
 function staticIcon(){if(!tiles.length)return null;const cv=document.createElement('canvas');cv.width=cv.height=320;paintActor(cv.getContext('2d'),160,286,215,0,null,'down');return cv.toDataURL('image/webp',.95)}
-g.Mage25={get ready(){return ensureCore()},staticIcon,prepareBattle,drawActor,paintActor,paintForm,beginWait,stopWait,playPreview,stopPreview,under,above,wrap,backWrap:(c,u,b,jump,state)=>crystalCoil(c,u,b,jump,state,true),sounds,unlock,stats:()=>({loaded:Object.keys(buffers).length,running:ac?.state,playing:playing.size,walk:Object.keys(walkTiles).length})};
+g.Mage25={get ready(){return ensureCore()},staticIcon,prepareBattle,setBootstrapArt:(name,im)=>{if(!im?.naturalWidth)return false;if(name==='ancient-tree'&&!images[name])images[name]=im;else if(name==='spectral-tree'&&!formImages[name])formImages[name]=im;return true},drawActor,paintActor,paintForm,beginWait,stopWait,playPreview,stopPreview,under,above,wrap,backWrap:(c,u,b,jump,state)=>crystalCoil(c,u,b,jump,state,true),sounds,unlock,stats:()=>({loaded:Object.keys(buffers).length,running:ac?.state,playing:playing.size,walk:Object.keys(walkTiles).length})};
 })(window);

@@ -8,6 +8,7 @@ const NAMES=['form-front','form-left','form-right','form-back','form-left-atlas'
 const images=Object.create(null),loaded=Object.create(null),failed=new Set();
 let warmPromise=null;
 function warm(){
+ if(window.MobileBootstrapHDAllowed===false)return Promise.resolve(false);
  if(warmPromise)return warmPromise;
  if(typeof Image==='undefined')return Promise.resolve(false);
  warmPromise=Promise.all(NAMES.map(name=>new Promise(ok=>{
