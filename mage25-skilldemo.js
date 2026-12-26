@@ -4,7 +4,15 @@ const can=document.querySelector('#arena'),ctx=can.getContext('2d'),W=900,H=600;
 const status=document.querySelector('#status'),caption=document.querySelector('#caption'),detail=document.querySelector('#detail');
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>{x=clamp(x);return x*x*(3-2*x)},TAU=Math.PI*2;
 const M={x:230,y:510,size:250};
-const TREE_RADIUS=240,TREE_ROOT_TIME=3.0;
+const PET_ACCOUNT=(()=>{try{return CityState.loadPersisted(localStorage,'mengbeast-city-v2-state')}catch{return CityState.fresh()}})();
+const PET_KEY=new URLSearchParams(location.search).get('pet')??CityState.primaryIndividual(25);
+const PET_VALID=CityState.validIndividual(PET_ACCOUNT,25,PET_KEY);
+const PET_SAVE=PET_VALID?CityState.individualView(PET_ACCOUNT,25,PET_KEY):CityState.fresh();
+const PET_FORM=PET_VALID&&!!CityState.activeForm(PET_SAVE,25),PET_BREAKTHROUGH=!!CityState.activeBreakthrough(PET_SAVE,25),PET_PROGRESS=CityState.creatureProgress(PET_SAVE,25);
+const PET_BUILD=CityState.creatureBuild(PET_SAVE,25),PET_STAT=window.Battle?.configureUnit?.(Battle.roster.find(v=>v.id===25),0,PET_BUILD),PET_POWER=PET_VALID?window.CombatPower?.evaluate(PET_ACCOUNT,25,PET_KEY)?.score:null,PET_ATK=PET_STAT?.matk??23,DUMMY_HP=Math.max(110,Math.ceil(PET_ATK*3));
+const RAW_BIND=window.StatsLab?.skillModifiers?.(25,PET_STAT)?.bindControl??1,BIND_MULT=Number.isFinite(RAW_BIND)&&RAW_BIND>=1?RAW_BIND:1,VINE_BIND=2.25*BIND_MULT;
+const TREE_RADIUS=PET_BREAKTHROUGH?270:240,TREE_ROOT_BASE=PET_BREAKTHROUGH?3.4:3.0,TREE_ROOT_TIME=TREE_ROOT_BASE*BIND_MULT;
+
 const ORIGIN={x:M.x,y:M.y};let walkFace='down'; 
 const def={walk:{title:'四方向自然走路',detail:'小脚交替迈步，尾巴、叶片、法杖轻轻随步伐摇摆，三颗种子跟着身体。',duration:6.4},idle:{title:'待机 · 三颗金种环绕',detail:'种子围绕身体前后交错；眼睛追随可见种子，结束回到原画。',duration:6.2},
 basic:{title:'① 尾巴弹种',detail:'卷叶尾巴蓄力并甩出一颗金种，命中目标后重新凝聚。',duration:1.85},
@@ -13,12 +21,15 @@ burst:{title:'③ 种子爆裂',detail:'法杖幻化金色种子，飞向敌群�
 tree:{title:'④ 古木降临',detail:'三颗金种在天空聚合成悬浮古树虚影，根须从空中垂落，只束缚范围内的敌人。',duration:5.65}};
 
 const words={
-zh:{name:'卷叶法师',wood:'🍃 森林系 · 木属性',role:'法师',strong:'🔮 克制：奇幻系',weak:'🔥 被克制：火岩系',tip:'点击技能查看动态 · 声音自动跟随',ready:'就绪',cast:'施法中',idle:'选择技能',idleDesc:'点击下方图标查看每个技能的动作、效果和声音。',skills:{basic:['种子弹击','卷叶尾巴蓄力弹飞一颗金种，命中敌人。','伤害 100%攻击','射程 70%','单体'],vine:['藤蔓缠绕','法杖召唤藤蔓从敌人脚下长出，束缚2.25秒。','伤害 72%攻击','冷却 7秒','束缚 2.25秒'],burst:['种子爆裂','法杖幻化金种飞向敌群，爆裂造成范围伤害。','主目标 140%攻击','冷却 8.5秒','范围伤害'],tree:['古木降临','三颗金种汇聚为天空中的古树虚影，根须束缚范围内敌人。','伤害 120%攻击','冷却 16秒','束缚 3秒']}},
-en:{name:'Curlleaf Mage',wood:'🍃 Forest · Wood',role:'Mage',strong:'🔮 Strong vs Fantasy',weak:'🔥 Weak vs Fire & Rock',tip:'Tap a skill to preview animation and sound',ready:'Ready',cast:'Casting',idle:'Select a skill',idleDesc:'Choose an icon to see the action, effect and sound.',skills:{basic:['Seed Flick','The curled tail flicks a golden seed at an enemy.','100% ATK','70% range','Single target'],vine:['Vine Bind','The staff grows vines beneath a foe, binding it for 2.25 s.','72% ATK','7 s cooldown','2.25 s bind'],burst:['Seed Burst','The staff creates a seed that bursts in a group of foes.','140% primary ATK','8.5 s cooldown','Area damage'],tree:['Ancient Tree','Three seeds merge into a floating tree; roots bind foes in range.','120% ATK','16 s cooldown','3 s bind']}},
-ja:{name:'巻葉の魔法使い',wood:'🍃 森族 · 木属性',role:'魔法使い',strong:'🔮 幻族に強い',weak:'🔥 火岩族に弱い',tip:'技をタップして動きと音を確認',ready:'準備',cast:'発動中',idle:'技を選ぶ',idleDesc:'下の技アイコンをタップ。',skills:{basic:['種飛ばし','尾で金色の種を飛ばし敵に当てる。','攻撃100%','射程70%','単体'],vine:['蔓の拘束','杖で敵の足元に蔓を生やす。','攻撃72%','待機7秒','拘束2.25秒'],burst:['種の爆発','種が敵の集団で爆発する。','主攻撃140%','待機8.5秒','範囲攻撃'],tree:['古樹降臨','三つの種が天空の古樹となり、根で敵を拘束。','攻撃120%','待機16秒','拘束3秒']}},
-ko:{name:'말린잎 마법사',wood:'🍃 숲 종족 · 나무 속성',role:'마법사',strong:'🔮 환상에 강함',weak:'🔥 불과 돌에 약함',tip:'스킬을 눌러 동작과 소리를 확인',ready:'준비',cast:'시전 중',idle:'스킬 선택',idleDesc:'아래의 기술 아이콘을 선택하세요.',skills:{basic:['씨앗 튕기기','꼬리로 황금 씨앗을 적에게 날린다.','공격100%','사거리70%','단일'],vine:['덩굴 속박','지팡이로 적의 발밑에 덩굴을 자라게 한다.','공격72%','재사용7초','속박2.25초'],burst:['씨앗 폭발','씨앗이 적 무리에서 폭발한다.','주 공격140%','재사용8.5초','범위 피해'],tree:['고목 강림','세 씨앗이 하늘의 고목이 되어 뿌리로 적을 묶는다.','공격120%','재사용16초','속박3초']}}};
-let language='en';try{language=localStorage.getItem('city-lang')||'en'}catch(e){};const L=words[language]||words.en;document.documentElement.lang=language;for(let id of ['name','wood','role','strong','weak','tip'])document.getElementById(id).textContent=L[id];document.querySelectorAll('button[data-skill]').forEach(b=>{let k=b.dataset.skill;b.querySelector('span').textContent=L.skills[k][0];b.setAttribute('aria-label',L.skills[k][0])});
-function showInfo(k){let q=L.skills[k];if(q)document.getElementById('skillArt').src='assets/mage25/icons/'+k+'.webp';document.getElementById('stats').innerHTML=q?q.slice(2).concat(k!=='basic'?[({zh:'射程 70%',en:'70% range',ja:'射程70%',ko:'사거리70%'}[language]||'70% range')]:[]).map(v=>'<span>'+v+'</span>').join(''):'';if(q){caption.textContent=q[0];detail.textContent=q[1]}else{caption.textContent=L.idle;detail.textContent=L.idleDesc}}
+zh:{name:'卷叶法师',wood:'🍃 森林系 · 木属性',role:'法师',strong:'🔮 克制：奇幻系',weak:'🔥 被克制：火岩系',tip:'点击技能查看动态 · 声音自动跟随',ready:'就绪',cast:'施法中',idle:'选择技能',idleDesc:'点击下方图标查看每个技能的动作、效果和声音。',skills:{basic:['种子弹击','卷叶尾巴蓄力弹飞一颗金种，命中敌人。','伤害 100%攻击','射程 70%','单体'],vine:['藤蔓缠绕','法杖召唤藤蔓从敌人脚下长出，束缚2.25秒。','伤害 72%攻击','冷却 7秒','束缚 2.25秒'],burst:['种子爆裂','法杖幻化金种飞向敌群，爆裂造成范围伤害。','主目标 140%攻击','冷却 8.5秒','范围伤害'],tree:['古木降临','三颗金种汇聚为古树虚影，根须只束缚范围内敌人。普通半径240，幻化结晶共鸣半径270（+12.5%），幻化基础束缚3.4秒（普通3秒）。下方为普通形态演示。','伤害 120%攻击','冷却 16秒','普通半径 240','幻化半径 270 (+12.5%)','普通基础束缚 3秒','幻化基础束缚 3.4秒']}},
+en:{name:'Curlleaf Mage',wood:'🍃 Forest · Wood',role:'Mage',strong:'🔮 Strong vs Fantasy',weak:'🔥 Weak vs Fire & Rock',tip:'Tap a skill to preview animation and sound',ready:'Ready',cast:'Casting',idle:'Select a skill',idleDesc:'Choose an icon to see the action, effect and sound.',skills:{basic:['Seed Flick','The curled tail flicks a golden seed at an enemy.','100% ATK','70% range','Single target'],vine:['Vine Bind','The staff grows vines beneath a foe, binding it for 2.25 s.','72% ATK','7 s cooldown','2.25 s bind'],burst:['Seed Burst','The staff creates a seed that bursts in a group of foes.','140% primary ATK','8.5 s cooldown','Area damage'],tree:['Ancient Tree','Three seeds merge into a tree; roots bind enemies only. Normal radius 240, Crystal Resonance radius 270 (+12.5%); base bind 3.4s transformed (3s normal). Standard-form preview below.','120% ATK','16 s cooldown','Normal radius 240','Form radius 270 (+12.5%)','Normal base bind 3s','Form base bind 3.4s']}},
+ja:{name:'巻葉の魔法使い',wood:'🍃 森族 · 木属性',role:'魔法使い',strong:'🔮 幻族に強い',weak:'🔥 火岩族に弱い',tip:'技をタップして動きと音を確認',ready:'準備',cast:'発動中',idle:'技を選ぶ',idleDesc:'下の技アイコンをタップ。',skills:{basic:['種飛ばし','尾で金色の種を飛ばし敵に当てる。','攻撃100%','射程70%','単体'],vine:['蔓の拘束','杖で敵の足元に蔓を生やす。','攻撃72%','待機7秒','拘束2.25秒'],burst:['種の爆発','種が敵の集団で爆発する。','主攻撃140%','待機8.5秒','範囲攻撃'],tree:['古樹降臨','三つの種が古樹となり、範囲内の敵のみを拘束。通常半径240、結晶共鳴時270（+12.5%）、幻化時基礎拘束3.4秒（通常3秒）。下は通常形態プレビュー。','攻撃120%','待機16秒','通常半径240','幻化半径270 (+12.5%)','通常基礎拘束3秒','幻化基礎拘束3.4秒']}},
+ko:{name:'말린잎 마법사',wood:'🍃 숲 종족 · 나무 속성',role:'마법사',strong:'🔮 환상에 강함',weak:'🔥 불과 돌에 약함',tip:'스킬을 눌러 동작과 소리를 확인',ready:'준비',cast:'시전 중',idle:'스킬 선택',idleDesc:'아래의 기술 아이콘을 선택하세요.',skills:{basic:['씨앗 튕기기','꼬리로 황금 씨앗을 적에게 날린다.','공격100%','사거리70%','단일'],vine:['덩굴 속박','지팡이로 적의 발밑에 덩굴을 자라게 한다.','공격72%','재사용7초','속박2.25초'],burst:['씨앗 폭발','씨앗이 적 무리에서 폭발한다.','주 공격140%','재사용8.5초','범위 피해'],tree:['고목 강림','세 씨앗이 고목이 되어 범위 내 적만 속박한다. 일반 반경240, 결정 공명 반경270 (+12.5%), 변신 기본 속박3.4초 (일반 3초). 아래는 기본 형태 미리보기.','공격120%','재사용16초','일반 반경240','변신 반경270 (+12.5%)','일반 기본 속박3초','변신 기본 속박3.4초']}}};
+let language='en';try{language=localStorage.getItem('city-lang')||'en'}catch(e){};const L=words[language]||words.en;const treeStrings={zh:['古木使用此个体当前实战技能。','半径 ','基础束缚 ','秒','圣级幻化','已永久突破','等级上限 ' ,'无上限','培养阶段 '],en:['The tree uses the current battle skill for this individual.','Radius ','Base bind ','s','Sacred Transcendence','Permanent breakthrough','Level cap ','No cap','Training stage '],ja:['古木はこの個体の現在の実戦スキルを使用。','半径 ','基礎拘束 ','秒','聖級幻化','永続突破済み','レベル上限 ','上限なし','育成段階 '],ko:['고목은 이 개체의 현재 실전 기술을 사용합니다.','반경 ','기본 속박 ','초','성급 환화','영구 돌파 완료','레벨 상한 ','상한 없음','육성 단계 ']};const tw=treeStrings[language]||treeStrings.en,tree=L.skills.tree;L.skills.tree=[tree[0],tw[0],tree[2],tree[3],tw[1]+TREE_RADIUS,tw[2]+TREE_ROOT_TIME+tw[3]];const info=document.createElement('span');info.id='mage25GrowthTier';info.className='pill';info.dataset.effectiveTier=PET_PROGRESS.effectiveTier;info.dataset.petKey=PET_VALID?PET_KEY:'';info.textContent=(PET_VALID?'#25 · '+({zh:'个体',en:'Pet',ja:'個体',ko:'개체'}[language]||'Pet')+' '+(CityState.individualKeys(PET_ACCOUNT,25).indexOf(PET_KEY)+1)+' · ':({zh:'未选中个体（基础演示）',en:'No individual selected (base preview)',ja:'個体未選択（基本プレビュー）',ko:'개체 미선택 (기본 미리보기)'}[language]||'Base preview')+' · ')+(PET_PROGRESS.transcended?tw[4]+' · '+tw[5]+' · ':PET_BREAKTHROUGH?tw[5]+' · ':'')+'Lv '+PET_PROGRESS.level+' · '+(Number.isFinite(PET_PROGRESS.cap)?tw[6]+PET_PROGRESS.cap:tw[7])+' · '+tw[8]+PET_PROGRESS.stage;document.querySelector('.pills').append(info);
+const currentWords=({zh:['当前幻化：结晶共鸣','当前形态：原形','古木永久突破：生命+5%、法攻+8%、精神回复+8%。','当前使用基础技能数值。','法攻 ','战力 ','实际培养束缚 ','秒（受敌方抗控影响）'],en:['Current form: Crystal Resonance','Current form: original','Permanent breakthrough: HP +5%, magic ATK +8%, MP regen +8%.','Current base skill values.','Magic ATK ','Power ','Trained bind ','s (affected by enemy control resistance)'],ja:['現在の幻化：結晶共鳴','現在の形態：原形','永続突破：HP+5%、魔攻+8%、精神回復+8%。','現在の基本スキル値。','魔攻 ','戦力 ','育成拘束 ','秒（敵の耐性で変化）'],ko:['현재 환화: 결정 공명','현재 외형: 원형','영구 돌파: HP+5%, 마법 공격+8%, 정신 회복+8%.','현재 기본 기술 수치.','마법 공격 ','전투력 ','육성 속박 ','초(적 저항에 따라 변동)']})[language]||[];
+const currentPill=document.createElement('span');currentPill.id='mage25CurrentForm';currentPill.className='pill mage';currentPill.dataset.form=PET_FORM?'crystal-resonance':'original';currentPill.textContent=currentWords[PET_FORM?0:1];document.querySelector('.pills').append(currentPill);
+L.skills.tree[1]=currentWords[PET_BREAKTHROUGH?2:3];L.skills.tree[5]=tw[2]+TREE_ROOT_BASE+tw[3];L.skills.tree.push(currentWords[6]+Number(TREE_ROOT_TIME.toFixed(2))+currentWords[7]);L.skills.vine.push(currentWords[6]+Number(VINE_BIND.toFixed(2))+currentWords[7]);document.documentElement.lang=language;for(let id of ['name','wood','role','strong','weak','tip'])document.getElementById(id).textContent=L[id];document.querySelectorAll('button[data-skill]').forEach(b=>{let k=b.dataset.skill;b.querySelector('span').textContent=L.skills[k][0];b.setAttribute('aria-label',L.skills[k][0])});
+function showInfo(k){let q=L.skills[k];if(q)document.getElementById('skillArt').src='assets/mage25/icons/'+k+'.webp';document.getElementById('stats').innerHTML=q?q.slice(2).concat(PET_VALID?[currentWords[4]+Number(PET_ATK.toFixed(1)),...(PET_POWER!=null?[currentWords[5]+PET_POWER]:[])]:[]).concat(k!=='basic'?[({zh:'射程 70%',en:'70% range',ja:'射程70%',ko:'사거리70%'}[language]||'70% range')]:[]).map(v=>'<span>'+v+'</span>').join(''):'';if(q){caption.textContent=q[0];detail.textContent=q[1]}else{caption.textContent=L.idle;detail.textContent=L.idleDesc}}
 let images={},tiles=[],walkTiles={},ready=false,action=null,auto=false,autoSeq=['basic','vine','burst','tree'],autoAt=0,nextAuto=0,now=0,last=0;
 let mobs=[],pops=[],vines=[],explosions=[],lastDamage='';
 const initial=[{id:'target',x:645,y:513}];let selected='tree',tableau=true;
@@ -35,15 +46,15 @@ const SFX=(()=>{let ac=null,buf={},pending=null,epoch=0,sources=new Set();
  function stop(){epoch++;sources.forEach(s=>{try{s.stop()}catch(e){}});sources.clear()}
  return {init,play,stop,stats:()=>({state:ac?.state??'not started',loaded:Object.keys(buf).length,playing:sources.size})}
 })();
-function reset(){SFX.stop();M.x=ORIGIN.x;M.y=ORIGIN.y;walkFace='down';mobs=initial.map((v,i)=>({...v,hp:110,max:110,phase:i*.9,rootUntil:0,hit:0}));pops=[];vines=[];explosions=[];action=null;auto=false;autoAt=0;status.textContent=L.ready;selected="tree";tableau=true;showInfo(selected);setButtons()}
+function reset(){SFX.stop();M.x=ORIGIN.x;M.y=ORIGIN.y;walkFace='down';mobs=initial.map((v,i)=>({...v,hp:DUMMY_HP,max:DUMMY_HP,phase:i*.9,rootUntil:0,hit:0}));pops=[];vines=[];explosions=[];action=null;auto=false;autoAt=0;status.textContent=L.ready;selected="tree";tableau=true;showInfo(selected);setButtons()}
 function setButtons(){document.querySelectorAll('button[data-skill]').forEach(b=>{let k=b.dataset.skill;b.dataset.on=(k==='auto'?auto:selected===k)?'true':'false'});}
 const living=()=>mobs.filter(v=>v.hp>0);
 function nearest(x,y){return living().sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]}
-function hit(v,d){if(!v||v.hp<=0)return;v.hp=Math.max(0,v.hp-d);v.hit=now+.35;pops.push({x:v.x,y:v.y-75,txt:'−'+d,at:now});}
+function hit(v,d){if(!v||v.hp<=0)return;d=Math.max(1,Math.round(d));v.hp=Math.max(0,v.hp-d);v.hit=now+.35;pops.push({x:v.x,y:v.y-75,txt:'−'+d,at:now});}
 function bind(v,dur,tree=false){if(!v||v.hp<=0)return;v.rootUntil=Math.max(v.rootUntil,now+dur);vines.push({v,start:now,end:now+dur,tree});pops.push({x:v.x,y:v.y-93,txt:'束缚',at:now,color:'#e2f8b7'})}
-function start(k,fromAuto=false){if(!ready||!def[k])return;selected=k;tableau=false;if(!fromAuto){auto=false;SFX.stop();mobs=initial.map((v,i)=>({...v,hp:110,max:110,phase:i*.9,rootUntil:0,hit:0}));if(k==='burst')mobs.push({id:'p38',x:755,y:535,hp:110,max:110,phase:2,rootUntil:0,hit:0},{id:'p42',x:535,y:530,hp:110,max:110,phase:3,rootUntil:0,hit:0});pops=[];vines=[];explosions=[]}
+function start(k,fromAuto=false){if(!ready||!def[k])return;selected=k;tableau=false;if(!fromAuto){auto=false;SFX.stop();mobs=initial.map((v,i)=>({...v,hp:DUMMY_HP,max:DUMMY_HP,phase:i*.9,rootUntil:0,hit:0}));if(k==='burst')mobs.push({id:'p38',x:755,y:535,hp:DUMMY_HP,max:DUMMY_HP,phase:2,rootUntil:0,hit:0},{id:'p42',x:535,y:530,hp:DUMMY_HP,max:DUMMY_HP,phase:3,rootUntil:0,hit:0});pops=[];vines=[];explosions=[]}
  if(k!=='walk'){M.x=ORIGIN.x;M.y=ORIGIN.y}
- if(!living().length&&k!=='idle')mobs=initial.map((v,i)=>({...v,hp:110,max:110,phase:i*.9,rootUntil:0,hit:0}));
+ if(!living().length&&k!=='idle')mobs=initial.map((v,i)=>({...v,hp:DUMMY_HP,max:DUMMY_HP,phase:i*.9,rootUntil:0,hit:0}));
  // one selected sample per action; central enemy gives nearby targets for AOE.
  const t=k==='burst'||k==='tree'?nearest(645,513):nearest(M.x,M.y);
  action={kind:k,at:now,target:t,tx:t?.x??650,ty:t?.y??513,fired:false,treeBound:false,sounded:new Set()};
@@ -60,14 +71,14 @@ function update(dt){
    let impact={basic:.95,vine:.7,burst:1.30,tree:2.00}[a.kind];
    if(impact!=null&&t>=impact){
     a.fired=true;
-    if(a.kind==='basic')hit(a.target,23);
-    if(a.kind==='vine'){hit(a.target,17);bind(a.target,2.25)}
-    if(a.kind==='burst'){let victims=living().filter(v=>Math.hypot(v.x-a.tx,v.y-a.ty)<=180);victims.forEach(v=>hit(v,v===a.target?32:17));explosions.push({x:a.tx,y:a.ty-45,at:now})}
-    if(a.kind==='tree'){let victims=living().filter(v=>Math.hypot(v.x-a.tx,v.y-a.ty)<=TREE_RADIUS);victims.forEach(v=>{hit(v,28);bind(v,TREE_ROOT_TIME,true)});a.victims=victims}
+    if(a.kind==='basic')hit(a.target,PET_VALID?PET_ATK:23);
+    if(a.kind==='vine'){hit(a.target,PET_VALID?PET_ATK*.72:17);bind(a.target,VINE_BIND)}
+    if(a.kind==='burst'){let victims=living().filter(v=>Math.hypot(v.x-a.tx,v.y-a.ty)<=180);victims.forEach(v=>hit(v,PET_VALID?PET_ATK*(v===a.target?1.4:.74):(v===a.target?32:17)));explosions.push({x:a.tx,y:a.ty-45,at:now})}
+    if(a.kind==='tree'){let victims=living().filter(v=>Math.hypot(v.x-a.tx,v.y-a.ty)<=TREE_RADIUS);victims.forEach(v=>{hit(v,PET_VALID?PET_ATK*1.2:28);bind(v,TREE_ROOT_TIME,true)});a.victims=victims}
    }
   }
   if(t>=def[a.kind].duration){if(a.kind==='walk'){M.x=ORIGIN.x;M.y=ORIGIN.y}action=null;status.textContent=L.ready;setButtons();nextAuto=now+.45}
- }else if(auto&&now>=nextAuto){if(!living().length){mobs=initial.map((v,i)=>({...v,hp:110,max:110,phase:i*.9,rootUntil:0,hit:0}));}start(autoSeq[autoAt++%autoSeq.length],true)}
+ }else if(auto&&now>=nextAuto){if(!living().length){mobs=initial.map((v,i)=>({...v,hp:DUMMY_HP,max:DUMMY_HP,phase:i*.9,rootUntil:0,hit:0}));}start(autoSeq[autoAt++%autoSeq.length],true)}
  pops=pops.filter(p=>now-p.at<1.25);vines=vines.filter(v=>now<v.end);explosions=explosions.filter(v=>now-v.at<1.12);
 }
 function shadow(x,y,rx,ry,alpha=.2){ctx.save();ctx.fillStyle='rgba(69,56,30,'+alpha+')';ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.fill();ctx.restore()}
@@ -116,6 +127,7 @@ function eyeDraw(x,y,scale,gaze){
  const gx=clamp(gaze.x,-1,1),gy=clamp(gaze.y,-1,1),px=e.cx+gx*8,py=e.cy+gy*3.4;ctx.fillStyle='#815237';ctx.beginPath();ctx.ellipse(px,py,3.7,3.6,0,0,TAU);ctx.fill();ctx.fillStyle='#f9e7c8';ctx.beginPath();ctx.arc(px-1.0,py-1.2,.8,0,TAU);ctx.fill();ctx.restore()});ctx.restore();
 }
 function drawMage(t,kind){
+ if(PET_FORM&&window.Mage25?.paintForm){shadow(M.x,M.y+5,85,16,.2);if(Mage25.paintForm(ctx,M.x,M.y,M.size,'right',kind,t,({basic:.95,vine:.70,burst:1.30,tree:2.0})[kind]||1))return}
  const active=!!kind,walking=kind==='walk'&&walkTiles[walkFace]?.length,idx=walking?Math.floor(t*10)%8:poseIndex(kind,t),f=walking?WALKFRAMES[walkFace][idx]:FRAMES[idx],img=walking?walkTiles[walkFace][idx]:tiles[idx],sc=M.size/(walking?f.scaleBase||260:260),x=M.x-f.rect[2]*sc/2,y=M.y-f.bbox[3]*sc;
  shadow(M.x,M.y+5,85,16,.20);
  const os=[0,1,2].map(i=>orbit(i,t,active));
@@ -134,7 +146,7 @@ function curvePoints(curves,progress){let total=curves.length*24,steps=Math.max(
 function organicRoot(points,base,tip,wood){if(points.length<2)return;const left=[],right=[];for(let i=0;i<points.length;i++){let a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,q=i/(points.length-1),w=mix(base,tip,q)*(1+.11*Math.sin(i*.4));left.push([points[i].x-dy/len*w/2,points[i].y+dx/len*w/2]);right.push([points[i].x+dy/len*w/2,points[i].y-dx/len*w/2])}
  ctx.beginPath();ctx.moveTo(...left[0]);left.slice(1).forEach(p=>ctx.lineTo(...p));right.reverse().forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=wood?'#d2af7a':'#6e9848';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=wood?'#a7875a':'#466b36';ctx.stroke();
  ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.lineWidth=Math.max(1,base*.18);ctx.lineCap='round';ctx.strokeStyle=wood?'#f0d5a2':'#b5cf80';ctx.stroke();}
-function vineDraw(v){
+function vineDraw(v){if(PET_BREAKTHROUGH&&v.tree&&window.Mage25?.wrap){const m=v.v,u={id:37,x:m.x,y:m.y,mageRoot:{wood:true,total:v.end-v.start,left:v.end-now,source:'demo-caster'}};Mage25.wrap(ctx,u,105,0,{units:[{key:'demo-caster',breakthrough:'crystal-resonance'}]});return}
  let a=now-v.start,rem=v.end-now,gr=ease(a/.52),alpha=clamp(rem/.38);if(gr<=0||alpha<=0)return;
  const m=v.v,wood=v.tree,side=(Math.round(m.phase*10)%2?1:-1);
  ctx.save();ctx.globalAlpha=alpha*(wood?.64:1);ctx.translate(m.x,m.y);ctx.scale(side,1);
@@ -148,6 +160,11 @@ function vineDraw(v){
 }
 function treeCenter(a){return {x:clamp(a.tx-105,330,W-330),y:360}}
 function treeDraw(a,t){
+ if(PET_BREAKTHROUGH&&window.Mage25?.under&&t>=1.12&&t<=5.5){
+  const scale=.72,dx=100,dy=-45,targets=a.victims||living().filter(v=>Math.hypot(v.x-a.tx,v.y-a.ty)<=TREE_RADIUS),caster={id:25,team:0,key:'demo-caster',breakthrough:'crystal-resonance'},ids=targets.map(v=>v.id),units=targets.map(v=>({id:37,key:v.id,team:1,hp:v.hp,x:(v.x-dx)/scale,y:(v.y-dy)/scale,mageRoot:{source:caster.key}}));
+  caster.mageAct={kind:'tree',age:t,impact:2,tx:(a.tx-dx)/scale,ty:(a.ty-dy)/scale,victims:ids,hit:false};
+  ctx.save();ctx.translate(dx,dy);ctx.scale(scale,scale);Mage25.under(ctx,{units:[caster,...units]});ctx.restore();return
+ }
  if(t<1.12||t>5.5)return;
  const growth=ease((t-1.12)/.88),fade=t>4.85?1-ease((t-4.85)/.65):1,center=treeCenter(a);
  const im=images.tree,w=590*(.18+.82*growth),h=w*im.height/im.width,baseY=center.y-14*Math.sin(t*1.4),x=center.x;
@@ -173,7 +190,7 @@ function treeDraw(a,t){
 function abilityEffects(a,t){if(!a)return;const target={x:a.tx,y:a.ty-40};
  if(a.kind==='basic'&&t>=.42&&t<.95){let p=clamp((t-.42)/.53);let from={x:M.x+65,y:M.y-220};let pos=arc(from,target,p,40);seed(pos.x,pos.y,15,p*9,1)}
  if(a.kind==='burst'&&t>=.66&&t<1.3){let p=clamp((t-.66)/.64),pos=arc({x:M.x+115,y:M.y-117},target,p,50);seed(pos.x,pos.y,mix(17,27,p),p*8,1)}
- if(a.kind==='tree'&&t>=.48&&t<1.4){let center=treeCenter(a),p=ease((t-.48)/.64);center.y-=80;
+ if(!PET_BREAKTHROUGH&&a.kind==='tree'&&t>=.48&&t<1.4){let center=treeCenter(a),p=ease((t-.48)/.64);center.y-=80;
   for(let i=0;i<3;i++){let start=orbit(i,.48,true),th=i*TAU/3+t*6,rr=80*(1-p),x=mix(start.x,center.x,p)+Math.cos(th)*rr*.18,y=mix(start.y,center.y,p)-Math.sin(p*Math.PI)*125+Math.sin(th)*rr*.17;seed(x,y,mix(14,8,p),th,1)}
   if(t>1.0){let f=ease((t-1)/.22);seed(center.x,center.y,26*f,0,1)}
  }
@@ -183,11 +200,11 @@ function draw(){ctx.clearRect(0,0,W,H);ctx.drawImage(images.bg,0,0,W,H);let t=ac
  if(action?.kind==='tree')treeDraw(action,t);else if(tableau&&selected==='tree'){let v=mobs[0];treeDraw({tx:v.x,ty:v.y,victims:[v]},2.8);}
  mobs.slice().sort((a,b)=>a.y-b.y).forEach(mobDraw);
  drawMage(t,action?.kind);abilityEffects(action,t);vines.forEach(vineDraw);if(tableau&&selected==='tree'){let v=mobs[0];vineDraw({v,start:now-1,end:now+3,tree:true})}explosions.forEach(burstFX);
- for(const p of pops){let t=(now-p.at)/1.25;ctx.save();ctx.globalAlpha=1-t;ctx.font='bold 26px system-ui';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#65422a';ctx.strokeText(p.txt,p.x,p.y-t*38);ctx.fillStyle=p.color||'#fff3ce';ctx.fillText(p.txt,p.x,p.y-t*38);ctx.restore()}
+ for(const p of pops){let t=(now-p.at)/1.25;ctx.save();ctx.globalAlpha=1-t;ctx.font=window.GameTypography?.font(26,760)||'bold 26px system-ui';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#65422a';ctx.strokeText(p.txt,p.x,p.y-t*38);ctx.fillStyle=p.color||'#fff3ce';ctx.fillText(p.txt,p.x,p.y-t*38);ctx.restore()}
 }
 function remoteTest(){return {ready,action:action?.kind??null,auto,rooted:mobs.filter(m=>m.rootUntil>now).map(m=>({id:m.id,seconds:+(m.rootUntil-now).toFixed(2)})),mobs:mobs.map(m=>({id:m.id,hp:m.hp})),caption:caption.textContent,sfx:SFX.stats()}}
-window.mageDemoSnapshot=remoteTest;
+window.mageDemoSnapshot=()=>({...remoteTest(),petKey:PET_VALID?PET_KEY:null,form:PET_FORM?"crystal-resonance":"original",breakthrough:PET_BREAKTHROUGH,treeRadius:TREE_RADIUS,treeRoot:TREE_ROOT_TIME,treeRootBase:TREE_ROOT_BASE,vineBind:VINE_BIND,magicAtk:PET_ATK,power:PET_POWER});
 document.querySelectorAll('button[data-skill]').forEach(b=>b.addEventListener('click',()=>{SFX.init();const k=b.dataset.skill;if(k==='reset'){reset();return}if(k==='auto'){SFX.stop();auto=!auto;if(auto){action=null;autoAt=0;nextAuto=now;status.textContent='自动战斗'}else{action=null;status.textContent='准备'}setButtons();return}start(k)}));
 const loaded=Object.entries(ASSETS).map(([k,url])=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{images[k]=im;resolve()};im.onerror=reject;im.src=url}));
-Promise.all(loaded).then(()=>{prepare();ready=true;reset();requestAnimationFrame(tick)}).catch(()=>{status.textContent='素材未载入';detail.textContent='请重新打开完整HTML文件。'});
+Promise.all([...loaded,...(PET_FORM||PET_BREAKTHROUGH?[Mage25.prepareBattle().then(ok=>{if(!ok)throw Error("Current form assets failed")})]:[])]).then(()=>{prepare();ready=true;reset();requestAnimationFrame(tick)}).catch(()=>{status.textContent='素材未载入';detail.textContent='请重新打开完整HTML文件。'});
 })();

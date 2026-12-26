@@ -33,7 +33,7 @@ function setClip(s){const path=clipPath(s);if(path===currentKey)return;const tok
  if(s.mode==='walk'){const plan=patrol.upcoming();if(plan.length){let from=s.face;for(const to of plan){getBlob(base+'turns/'+from+'-to-'+to+'.webp?v=80-night-walk');from=to}getBlob(base+plan[plan.length-1]+'-walk-slow.webp?v=81-night-slow')}}
 }
 function paint(s){actor.style.left=(s.x/W*100)+'%';actor.style.top=(s.y/H*100)+'%';actor.dataset.x=s.x.toFixed(2);actor.dataset.y=s.y.toFixed(2);actor.dataset.mode=s.mode;actor.dataset.face=s.face;actor.dataset.to=s.to||'';actor.dataset.travel=s.travel.toFixed(2);actor.dataset.turns=String(s.turns);actor.dataset.rests=String(s.rests);actor.dataset.remaining=s.remaining.toFixed(3)}
-function blocked(){return document.hidden||view.hidden||document.getElementById('app').inert||window.Journey?.isOpen()||!document.getElementById('drawer').hidden||!!document.querySelector('dialog[open]')}
+function blocked(){return document.hidden||view.hidden||document.getElementById('app').inert||(window.Journey?.isOpen()&&!window.BattleNav?.isCityOpen())||!document.getElementById('drawer').hidden||!!document.querySelector('dialog[open]')}
 function cancelFrame(){if(raf){cancelAnimationFrame(raf);raf=0}last=0}
 function pause(hide=true){const was=active;active=false;cancelFrame();if(was){patrol?.restartTurn();clearClip()}if(hide){actor.hidden=true;if(img.hasAttribute('src'))clearClip()}else if(patrol){actor.hidden=false;paint(patrol.snapshot());if(!img.hasAttribute('src')||was)staticFace(patrol.snapshot().face)}}
 function tick(now){raf=0;if(!world.classList.contains('night')||blocked()||reduced.matches){sync();return}if(!patrol)return;active=true;let s=patrol.snapshot();paint(s);setClip(s);const dt=last?Math.min(.1,(now-last)/1000):0;last=now;if(clipReady){patrol.step(dt);s=patrol.snapshot();paint(s);setClip(s)}raf=requestAnimationFrame(tick)}
@@ -44,6 +44,6 @@ function sync(){const night=world.classList.contains('night');if(night&&!wasNigh
 }
 const mo=new MutationObserver(sync);mo.observe(world,{attributes:true,attributeFilter:['class']});
 for(const id of ['drawer','journeyPage','view','app']){const n=document.getElementById(id);if(n)mo.observe(n,{attributes:true,attributeFilter:['hidden','inert','style']})}
-document.addEventListener('visibilitychange',sync);document.addEventListener('close',()=>setTimeout(sync,0),true);reduced.addEventListener?.('change',sync);
+window.addEventListener('battlecityvisibility',sync);document.addEventListener('visibilitychange',sync);document.addEventListener('close',()=>setTimeout(sync,0),true);reduced.addEventListener?.('change',sync);
 g.CityNightWalker={...api,snapshot:()=>patrol?{...patrol.snapshot(),routeIndex,active,clip:actor.dataset.clip,ready:clipReady}:null};sync();
 })(typeof window==='undefined'?globalThis:window);

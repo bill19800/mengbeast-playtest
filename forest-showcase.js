@@ -1,4 +1,4 @@
-(()=>{'use strict';
+(()=>{'use strict';const route=new URLSearchParams(location.search);if(Number(route.get('id'))===32){location.replace('wave32-skills.html?v=97-skillpage&pet='+encodeURIComponent(route.get('pet')||'p-32'));return}
 const B=Battle,$=id=>document.getElementById(id),q=new URLSearchParams(location.search),id=Number(q.get('id'))||26,def=FOREST_SKILLS[id]||FOREST_SKILLS[26],lang=localStorage.getItem('city-lang')||'en',li=Math.max(0,['zh','en','ja','ko'].indexOf(lang)),L=x=>x[li]||x[1],can=$('arena'),c=can.getContext('2d'),W=900,H=600,Y=680;
 const UI={wood:['🍃 森林系 · 木属性','🍃 Forest · Wood','🍃 森族 · 木属性','🍃 숲 종족 · 목 속성'],strong:['🔮 克制：奇幻系','🔮 Strong vs Fantasy','🔮 幻族に強い','🔮 환상에 강함'],weak:['🔥 被克制：火岩系','🔥 Weak vs Fire & Rock','🔥 火岩族に弱い','🔥 불과 돌에 약함'],tip:['点击技能查看动态','Tap a skill to preview','技をタップして動きを確認','스킬을 눌러 동작 확인']};
 $('name').textContent=L(def.name);$('number').textContent='#'+id;$('role').textContent=L(def.role);for(const k of Object.keys(UI))$(k).textContent=L(UI[k]);document.documentElement.lang=lang;

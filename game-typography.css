@@ -1,0 +1,222 @@
+/* One warm, softly weighted storybook type system for the entire game.
+   Uses installed platform fonts; no network fonts, no additional font payload. */
+:root {
+  --game-latin: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Trebuchet MS";
+  --game-font: var(--game-latin), "PingFang SC", "Microsoft YaHei UI", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Malgun Gothic", "Noto Sans CJK SC", "Apple Color Emoji", "Segoe UI Emoji", system-ui, sans-serif;
+  --game-regular: 550;
+  --game-label: 630;
+  --game-title: 780;
+  --game-number: 760;
+}
+:root:lang(zh){--game-font:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",var(--game-latin),"Apple Color Emoji","Segoe UI Emoji",system-ui,sans-serif}
+:root:lang(ja){--game-font:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans CJK JP",var(--game-latin),"Apple Color Emoji","Segoe UI Emoji",system-ui,sans-serif}
+:root:lang(ko){--game-font:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",var(--game-latin),"Apple Color Emoji","Segoe UI Emoji",system-ui,sans-serif}
+html,body,dialog,button,input,select,textarea,h1,h2,h3,h4,h5,h6,svg text,.num,.roomInfoIcon{font-family:var(--game-font)!important}
+body,dialog{font-weight:var(--game-regular);font-optical-sizing:auto}
+button,input,select,textarea{font-weight:var(--game-label)}
+p, small, label, legend {font-weight:var(--game-regular)}
+h1,h2,h3,h4,h5,h6,.top h1,.infohead h2,.panel h2,.sectionTitle,#panelName,#journeyTitle,#caption{font-weight:var(--game-title)!important}
+strong,b,.cardBottom,.beastName,.babyname,.legendLabel,.metric b,.stepper strong,.qualityList b,#coins,#level,#jLevel,#jProgress,#harvestXPValue,#harvestCoinsValue{font-weight:var(--game-number)}
+/* Preserve compact map, inventory and result spacing; important counters are bold without extra tracking. */
+#journeyProgress,.harvest-live-values,.metric b,.num,.cardBottom,.codexCollection,.bag-item b,.party-count{font-variant-numeric:tabular-nums}
+#drawer .codexIconLabel,.codexCompactTop .codexIconLabel,.codexIconFilters .codexIconLabel{font-weight:620;letter-spacing:0}
+#drawer .codexIconBtn[aria-pressed=true] .codexIconLabel{font-weight:780}
+#drawer .roomSpotLabel,#drawer .eggRewardRoom .tenBubbleLabels b,#drawer .tenBubbleRarity,#drawer .eggRoomActionLabel{font-weight:750;letter-spacing:0}
+#drawer .eggRewardRoom .tenBubbleLabels .tenBubbleStatus{font-weight:550}
+#drawer .card .cardBottom,#drawer .representativeName{font-weight:760}
+#drawer .card small{font-weight:550}
+#drawer .card .ownedBadge,#drawer .card .qualityBadge,#drawer .card .qualityName{font-weight:740}
+#journeyDream .dreamCaption,.dreamCrystal span{font-weight:760;letter-spacing:0}
+#partyDialog,#equipmentShopDialog,#spiritShopDialog,#idleHarvestDialog{font-family:var(--game-font)!important}
+#partyDialog input{font-family:var(--game-font)!important;font-weight:550}
+#panelTag,.ordinaryHeading span,.codexCollection strong,.worldRegion small,.harvest-reward small,.eggRewardRoom .tenBubbleStatus{font-weight:550}
+#panelBody p,#idleHarvestDialog p,#equipmentShopDialog p,#spiritShopDialog p,#partyDialog p{line-height:1.45}
+#journeyTitle,#journeyChapter,.worldRegion strong,.worldRegion small,.worldRegion b{letter-spacing:0}
+.stone-row .stone b,.qualityRow button,.pill,.element,.tab,.action,.nav span{font-weight:650}
+.stone-row .stone b{white-space:normal;line-height:1.1}
+.card .cardBottom,.worldRegion strong,.worldRegion small,.worldRegion b,.qualityList small,.eggList small,.skill-copy,#detail{overflow-wrap:anywhere}
+@media(max-width:390px){
+  #drawer .codexIconLabel{font-size:9.5px;letter-spacing:0}
+  #drawer .card .cardBottom{letter-spacing:0}
+  #journeyHead>div{min-width:0}
+  .stone-row .stone b{font-size:clamp(10px,2.8vw,12px)}
+}
+
+/* Original dialog font shorthands reset weight, so restore the readable storybook body weight. */
+#partyDialog,#idleHarvestDialog{font-weight:550}
+
+/* Second storybook pass: comfortable, round filled lettering without magnifying the game geometry. */
+:root{--game-regular:600;--game-label:650;--game-title:800;--game-number:780;--game-latin:"Avenir Next Rounded","Nunito","Avenir Next","Segoe UI Variable Text","Segoe UI","Trebuchet MS"}
+body,dialog{font-size:15px}
+h1,h2,h3,h4,#panelName,#journeyTitle,#caption,.cardBottom .creatureName{font-weight:800!important;-webkit-text-stroke:.08px currentColor}
+#drawer #panelName{font-size:25px}
+#drawer[data-panel=egg] #panelName{font-size:27px}
+#panelTag{font-size:12px}
+#panelBody p,.row,.note,.roleIdea,.questObjective{font-size:15px;line-height:1.4}
+#panelBody .note,#drawer .emptyQuality{font-size:15px}
+#drawer .row strong,#drawer .questCardHead strong{font-size:16.5px}
+#drawer .row small,#drawer .questCardHead span,#drawer .questReset,#drawer .questReward span{font-size:12.5px}
+#drawer .action,#drawer .tab,.nicknameRow button{font-size:15px}
+#drawer .questTabs .tab,#drawer .questReward .action{font-size:15px}
+#drawer .stat{font-size:14px}#drawer .stat b{font-size:23px}
+.profileInfo strong{font-size:20px}.profileInfo small{font-size:14px}
+#playerMeta #title{font-size:clamp(14px,3.75vw,17px)}
+#playerMeta #resources{font-size:clamp(12px,3.2vw,14px)}
+#bottom:has([data-nav=bag]) .nav{font-size:clamp(10.5px,3.12vw,13px)}
+#bottom .nav span{font-weight:700;letter-spacing:0}
+#lang{font-size:14.5px}
+#toast{font-size:15.5px}
+#drawer .ordinaryHeading{font-size:19px}
+#drawer .ordinaryHeading span{font-size:12px}
+#drawer .ordinaryTribe h3{font-size:15px}
+#drawer .card .cardBottom{font-size:14.5px}
+#drawer .cardBottom .creatureName{font-size:clamp(13.5px,3.6vw,16.5px);line-height:1.18}
+#drawer .card small{font-size:12px;line-height:1.23}
+#drawer .card .qualityBadge,#drawer .card .ownedBadge{font-size:11px}
+#drawer .ordinaryRoster .creatureName{font-size:clamp(10.5px,3vw,14.5px)}
+#drawer .ordinaryRoster .cardBottom small{font-size:10.5px}
+#drawer .ordinaryRoster .qualityBadge,#drawer .ordinaryRoster .ownedBadge{font-size:9px}
+#drawer .ordinaryRoster .mageSkillLink{font-size:11px!important}
+#drawer .mageSkillLink,#drawer .formDetails{font-size:12px}
+#drawer .specialCreatureCard b{font-size:15.5px}#drawer .specialCreatureCard small{font-size:12px}
+#drawer .specialSpeciesPreview h3{font-size:22px}
+#drawer .specialSpeciesPreview p,#drawer .sacredEventCard p,#drawer .sacredEggRow p{font-size:14px}
+#drawer .sacredEventCard h3{font-size:18px}
+#drawer .sacredEventCard b,#drawer .sacredEggRow b{font-size:15px}
+#drawer .sacredEggRow small{font-size:12.5px}
+#drawer .sacredEventCard .action,#drawer .sacredEggRow .action{font-size:14px}
+#drawer .affinityNode,#drawer .affinityList div{font-size:13px}
+#drawer .affinityNode small{font-size:10.5px}
+#drawer .affinityCenter{font-size:14.5px}
+#drawer .codexCollection{font-size:11.5px}
+#drawer[data-panel=codex] .filterResult{font-size:11.5px;margin-bottom:2px}
+#drawer .codexCompactTop .codexIconLabel,#drawer .codexIconFilters .codexIconLabel,#drawer .specialBranchTabs .codexIconLabel{font-size:clamp(10.5px,2.95vw,12px);line-height:1.05;font-weight:680;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#drawer .roomSpotLabel b{font-size:clamp(15px,4.45vw,18px)}
+#drawer .roomSpotLabel small{font-size:clamp(13.5px,3.9vw,16px)}
+#drawer .roomSpot-search .roomSpotLabel b{font-size:clamp(13px,3.7vw,15.5px)}
+#drawer .roomSelectionSummary strong{font-size:clamp(15px,4.5vw,20px)}
+#drawer .roomSelectionSummary b{font-size:17px}
+#drawer .roomSelectionSummary small,#drawer .roomEggAction small{font-size:12px}
+#drawer .roomEggAction,#drawer .eggRoomHint{font-size:14px}
+#drawer .eggRulesHead h3{font-size:22px}
+#drawer .eggRulesBody{font-size:14.5px}
+#drawer .roomRulesOdds{font-size:17px}
+#drawer .roomRulePoints b{font-size:13px}
+#drawer .roomHatchMessage{font-size:16px}
+#drawer .eggRewardRoom .eggRewardHeading h3{font-size:18px}
+#drawer .eggRewardRoom .tenEggBonus{font-size:12px}
+#drawer .eggRewardRoom .tenBubbleLabels b{font-size:clamp(17px,4.5vw,20px)}
+#drawer .eggRewardRoom .tenBubbleLabels .tenBubbleRarity{font-size:clamp(14px,3.9vw,16px)}
+#drawer .eggRewardRoom .tenBubbleLabels .tenBubbleStatus{font-size:12px}
+#drawer .eggRewardRoom .eggRewardOverlay.many[data-reward-layout] .tenBubbleLabels b{font-size:clamp(17px,4.55vw,20px)}
+#drawer .eggRewardRoom .eggRewardOverlay.many[data-reward-layout] .tenBubbleLabels .tenBubbleRarity{font-size:clamp(14px,3.8vw,16px)}
+#drawer .eggRewardRoom .eggRewardOverlay.one .tenBubbleLabels b{font-size:clamp(20px,5.4vw,24px)}
+#drawer .eggRewardRoom .eggRewardOverlay.one .tenBubbleLabels .tenBubbleRarity{font-size:16px}
+#drawer .eggRewardRoom .eggRewardOverlay.one .tenBubbleLabels .tenBubbleStatus{font-size:14px}
+#drawer .rewardRoomAction{font-size:13.5px}
+/* Store and inventory. Small tiles grow their text, never their image or touch zones. */
+#equipmentShopDialog,#spiritShopDialog,#partyDialog,#idleHarvestDialog{font-size:15.5px}
+#equipmentShopDialog h2,#spiritShopDialog h2,#partyDialog h2{font-size:24px}
+#equipmentShopDialog .weapon-heading h2{font-size:23px}
+#equipmentShopDialog .weapon-heading p,#equipmentShopDialog .weapon-notice,#weaponInventoryCount,#weaponShopMessage,#spiritShopText,#guardianActions b{font-size:12.5px}
+#equipmentShopDialog .weapon-statbar,#equipmentShopDialog .weapon-list-label,#equipmentShopDialog #weaponEmpty,#equipmentShopDialog #weaponDetailBack,#guardianTribe,#guardianMessage{font-size:13.5px}
+#equipmentShopDialog #weaponBalance{font-size:16px}
+#equipmentShopDialog .weapon-filter button,#equipmentShopDialog .weapon-views button,#equipmentShopDialog #weaponOwnedFilter,#equipmentShopDialog #bagCategoryBar button{font-size:12px}
+#equipmentShopDialog .weapon-tile strong,.guardian-tile strong{font-size:14.5px}
+#equipmentShopDialog .weapon-tile small,.guardian-tile small,.bag-item small,#bagCategoryBar button small{font-size:12px}
+.weapon-tile-foot,.weapon-tile-foot b,.guardian-tile b{font-size:12px}
+#weaponDetailTitle,#guardianName{font-size:20px}
+#equipmentShopDialog #weaponDetailMeta{font-size:12.5px}
+.weapon-purchase,#equipmentShopDialog #weaponShopClose,#spiritShopDialog #guardianActions button{font-size:14.5px}
+.bag-wallet-cell span{font-size:12px}
+.bag-wallet-cell b{font-size:clamp(15px,4.4vw,21px)}
+.bag-item strong,.bag-item-quantity{font-size:14px}
+#equipmentShopDialog #bagOtherEmpty,#equipmentShopDialog #bagIncubationEmpty,#bagOtherLabel,#bagIncubationTitle{font-size:13.5px}
+/* Team and formation. Keep words compact on slots that already have fixed 44px hit geometry. */
+#partyDialog .party-overview{font-size:14.5px}
+#partyDialog .party-overview span{font-size:18.5px}
+#partyDialog .party-zone,#partyDialog .party-enemy,#partyDialog .party-forbidden{font-size:11px}
+#partyDialog .party-unit small{font-size:10.5px}
+#partyDialog .party-hint,#partyDialog .party-actions span{font-size:12.5px}
+#partyDialog .party-actions button{font-size:13.5px}
+#partyDialog .party-scroll h3{font-size:17px}
+#partyDialog .party-candidate b{font-size:12px}
+#partyDialog .party-candidate small{font-size:10.5px}
+#partyDialog .party-footer button{font-size:16.5px}
+/* Journey map: do not size the separately engineered 3D level/progress numerals or entrance glyphs. */
+#journeyHead #journeyTitle{font-size:clamp(18px,5.25vw,22px)}
+#journeyHead #journeyChapter{font-size:clamp(11.5px,3.42vw,13.5px)}
+#journeyBack{font-size:15px}
+#journeyStageLabel{font-size:14px}
+#jHarvestSummary{font-size:12px}
+#harvestDialogTitle{font-size:24px}
+#harvestCredited,#idleHarvestDialog .harvest-reward small{font-size:13px}
+#idleHarvestDialog .harvest-reward strong{font-size:clamp(18px,5.5vw,24px)}
+#harvestItemsLabel{font-size:14.5px}
+#journeyWorldMapDialog .worldMapHead h2{font-size:23px}
+#journeyWorldMapDialog .worldMapHead p,#worldMapNote{font-size:13.5px}
+#journeyWorldMapDialog .worldRegion strong{font-size:14.5px}
+#journeyWorldMapDialog .worldRegion small,#journeyWorldMapDialog .worldRegion b{font-size:12px}
+#autoBattleStop{font-size:13.5px}
+/* Birth realm */
+body:has(#stones) .top h1{font-size:clamp(32px,7.7vw,46px)}
+body:has(#stones) .top p{font-size:15.5px}
+body:has(#stones) .tiny,body:has(#stones) .tag,body:has(#stones) .element,body:has(#stones) .counter{font-size:13.5px}
+body:has(#stones) .infohead h2{font-size:25.5px}
+body:has(#stones) .desc{font-size:14.5px}
+body:has(#stones) .stone b{font-size:clamp(11.5px,3.15vw,13.5px)}
+body:has(#stones) .welcome{font-size:13.5px}
+body:has(#stones) .welcome b{font-size:15.5px}
+body:has(#stones) .welcome small,body:has(#stones) .note,body:has(#stones) .extras div{font-size:12px}
+body:has(#stones) .action{font-size:21px}
+body:has(#stones) .panel h2{font-size:30px}
+body:has(#stones) .babyname{font-size:23px}
+body:has(#stones) .legendLabel,body:has(#stones) .skip{font-size:14px}
+/* Attribute and live training lab */
+body:has(#build) h1{font-size:clamp(26px,6.5vw,35px)}
+body:has(#build) h2,body:has(#build) .sectionTitle{font-size:22px}
+body:has(#build) .hero p,body:has(#build) .resource,body:has(#build) .cardRule,body:has(#build) .energy,body:has(#build) .costRow{font-size:15.5px}
+body:has(#build) .kicker,body:has(#build) .draft,body:has(#build) .tag,body:has(#build) footer{font-size:13.5px}
+body:has(#build) nav button,body:has(#build) .qualityRow button,body:has(#build) .charInfo label,body:has(#build) .field>span,body:has(#build) .field>label,body:has(#build) .roleIdea{font-size:14.5px}
+body:has(#build) .budget small,body:has(#build) .stepper small,body:has(#build) .metric small{font-size:12px}
+body:has(#build) .budget strong,body:has(#build) .stepper strong{font-size:24px}
+body:has(#build) .metric b{font-size:20px}
+body:has(#build) .metric span,body:has(#build) .attrText{font-size:13.5px}
+body:has(#build) .attrName,body:has(#build) .cardRule strong{font-size:18px}
+/* Skill lesson pages. Larger copy, not canvas dimensions. */
+body:has(#skillArt) .top h1{font-size:clamp(26px,6.55vw,37px)}
+body:has(#skillArt) .num{font-size:20px}
+body:has(#skillArt) .pill{font-size:clamp(13px,3.35vw,17.5px)}
+body:has(#skillArt) #caption{font-size:clamp(20px,4.95vw,27px)}
+body:has(#skillArt) #detail{font-size:clamp(13.5px,3.25vw,17px)}
+body:has(#skillArt) .stats span{font-size:clamp(10.5px,2.5vw,12px)}
+body:has(#skillArt) button.skill{font-size:clamp(12px,3.1vw,16.5px)}
+body:has(#skillArt) .footer{font-size:clamp(13px,3.5vw,18.5px)}
+/* Battle headings, status and buttons. Preserve tiny roster geometry and the independent clock dimensions. */
+body:has(#battleClock) #speed,body:has(#battleClock) #langBtn{font-size:12px}
+body:has(#battleClock) #langMenu button{font-size:14.5px}
+body:has(#battleClock) .team{font-size:13px}
+body:has(#battleClock) #feed,body:has(#battleClock) #rosterInfo{font-size:12.5px}
+body:has(#battleClock) #roster .hero span{font-size:10px}
+body:has(#battleClock) #roster .hero .tag{font-size:9px}
+body:has(#battleClock) #selectedLine,body:has(#battleClock) #statusBadge{font-size:13px}
+body:has(#battleClock) .cmd{font-size:14.5px}
+body:has(#battleClock) #go{font-size:18px}
+body:has(#battleClock) .dialog h2{font-size:25px}
+body:has(#battleClock) .dialog p{font-size:12.5px}
+body:has(#battleClock) .mini,body:has(#battleClock) #returnCity{font-size:13.5px}
+body:has(#battleClock) #battleHarvest h3{font-size:17px}
+body:has(#battleClock) .battle-harvest-row{font-size:13.5px}
+body:has(#battleClock) .battle-harvest-row strong{font-size:18px}
+body:has(#battleClock) .battle-harvest-pets{font-size:11.5px!important}
+@media(max-width:350px){
+ #drawer .codexCompactTop .codexIconLabel,#drawer .codexIconFilters .codexIconLabel,#drawer .specialBranchTabs .codexIconLabel{font-size:10.5px}
+ #drawer .cardBottom .creatureName{font-size:13px}
+ #drawer .card small{font-size:11.5px}
+ #drawer .ordinaryRoster .cardBottom small{font-size:10px}
+ #bottom:has([data-nav=bag]) .nav{font-size:10.5px}
+ #drawer .roomSpotLabel b{font-size:14px}
+ #drawer .roomSpotLabel small{font-size:13px}
+ body:has(#build) nav button,body:has(#build) .qualityRow button{font-size:13px}
+ body:has(#battleClock) #selectedLine,body:has(#battleClock) #statusBadge{font-size:12px}
+}

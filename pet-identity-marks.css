@@ -1,0 +1,26 @@
+
+/* Existing tribe emblems paired with a distinct profession emblem. No layout
+   or image-size changes; only passive, readable art overlays on real cards. */
+.petIdentityMarks{position:absolute;display:flex;gap:1px;z-index:8;pointer-events:none;line-height:0;isolation:isolate}
+.petIdentityMark{display:grid;place-items:center;width:20px;height:20px;box-sizing:border-box;border:1px solid #bca777;border-radius:50%;background:radial-gradient(circle at 31% 24%,#fff9e4,#f4e5c8 65%,#d6bd85);box-shadow:0 1px 3px #58472e77}
+.petIdentityMark svg{display:block;width:94%;height:94%;max-width:none;max-height:none;overflow:visible}
+.petIdentityMarks .job{border-color:#978e72;background:radial-gradient(circle at 30% 24%,#fffbea,#e4dccc 65%,#c4b79b)}
+.petIdentityMarks[data-role=unknown] .job{opacity:.76}
+.card>.portrait,.specialCreatureCard,.specialPreviewArt{position:relative}
+.card>.portrait>.petIdentityMarks{right:2px;top:29px;flex-direction:column}
+.card .portrait>.petIdentityMarks .petIdentityMark{width:19px;height:19px}
+.ownedPetDetail .petIdentityMarks{top:35px!important;right:7px!important}
+.ownedPetDetail .petIdentityMarks .petIdentityMark,.specialPreviewArt .petIdentityMark{width:25px!important;height:25px!important}
+.specialCreatureCard>.petIdentityMarks,.specialPreviewArt>.petIdentityMarks{top:5px;left:5px}
+.teamSetCandidateArt>.petIdentityMarks{top:1px;left:1px}
+.teamSetCandidateArt>.petIdentityMarks .petIdentityMark{width:17px;height:17px}
+body.compactDeployRoster #roster .hero>.petIdentityMarks{left:3px;top:3px}
+body.compactDeployRoster #roster .hero>.petIdentityMarks .petIdentityMark{width:20px;height:20px}
+.tenBubble>.petIdentityMarks{left:6%;bottom:4%;z-index:9}
+.tenBubble>.petIdentityMarks .petIdentityMark{width:16px;height:16px}
+@media(max-width:350px){.card>.portrait>.petIdentityMarks{top:23px;right:1px}.card .portrait>.petIdentityMarks .petIdentityMark{width:17px;height:17px}.tenBubble>.petIdentityMarks .petIdentityMark{width:14px;height:14px}}
+
+.ordinaryRoster .card>.portrait>.petIdentityMarks{top:auto;bottom:1px;right:1px;flex-direction:row}
+.ordinaryRoster .card .portrait>.petIdentityMarks .petIdentityMark{width:15px;height:15px}
+.ordinaryRoster .card .portrait:has(>.petTeamBadge)>.petIdentityMarks{bottom:17px}
+@media(max-width:350px){.ordinaryRoster .card .portrait>.petIdentityMarks .petIdentityMark{width:13px;height:13px}}

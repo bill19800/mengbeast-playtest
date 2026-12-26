@@ -1,14 +1,16 @@
 
 (function(g){'use strict';
-const DAY_INTERVAL=300000, FLIGHT_MS=8000;
-function createDragonClock(start=0){let mode='day-rest',next=start+DAY_INTERVAL,end=0,wasNight=false;
+// The approved 240-frame WebP already repeats its full eight-second orbit endlessly.
+// Keep it mounted while the daytime city is visible; do not replace the source on each loop.
+const FLIGHT_MS=8000, DAY_INTERVAL=FLIGHT_MS;
+function createDragonClock(start=0){let mode='day-rest',next=start,end=0;
  return {tick(now,night,active=true){
-  if(night){mode='night-sleep';wasNight=true;end=0;next=now+DAY_INTERVAL;return mode}
-  if(wasNight){wasNight=false;mode='day-rest';next=now+DAY_INTERVAL;end=0}
-  if(mode==='flight'&&now>=end){mode='day-rest';end=0}
-  if(!active){if(mode==='flight'){mode='day-rest';end=0}return mode}
-  if(mode==='day-rest'&&now>=next){mode='flight';end=now+FLIGHT_MS;next=now+DAY_INTERVAL}
-  return mode},snapshot(){return {mode,next,end,interval:DAY_INTERVAL,flightMs:FLIGHT_MS}}}
+  if(night){mode='night-sleep';end=0;next=now;return mode}
+  if(!active){mode='day-rest';end=0;next=now;return mode}
+  if(mode!=='flight'){mode='flight';end=now+FLIGHT_MS}
+  else if(now>=end){end+=FLIGHT_MS*(Math.floor((now-end)/FLIGHT_MS)+1)}
+  next=end;
+  return mode},snapshot(){return {mode,next,end,interval:DAY_INTERVAL,flightMs:FLIGHT_MS,continuousDay:true}}}
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createDragonClock,DAY_INTERVAL,FLIGHT_MS};return}
 const world=document.getElementById('world'),view=document.getElementById('view');if(!world||!view)return;
@@ -27,9 +29,9 @@ if('requestIdleCallback'in g)g.requestIdleCallback(preload,{timeout:5000});else 
 function cancelFlight(){generation++;flight.hidden=true;flight.classList.remove('flying');flight.removeAttribute('src');if(url){URL.revokeObjectURL(url);url=null}}
 function showRest(night){cancelFlight();rect(rest,night?restNight:restDay);rest.src=asset+(night?'dragon-night-sleep.png':'dragon-day-rest.png')+'?v=69';rest.hidden=false;rest.classList.toggle('sleeping',night);rest.classList.remove('taking-off')}
 async function showFlight(){const token=++generation;rest.classList.add('taking-off');const blob=await preload();if(token!==generation||visual!=='flight')return;if(url)URL.revokeObjectURL(url);url=blob?URL.createObjectURL(blob):null;flight.src=url||flightPath;flight.hidden=false;flight.classList.add('flying');rest.hidden=true;rest.classList.remove('taking-off')}
-let active=true;const sceneActive=()=>!document.hidden&&!g.Journey?.isFighting()&&document.body.dataset.journey!=='open';
-function sync(){const now=performance.now(),night=world.classList.contains('night');active=sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;const m=clock.tick(now,night,active);world.dataset.dragonMode=m;world.dataset.dragonNextFlight=String(Math.round(clock.snapshot().next));if(m!==visual){visual=m;if(m==='flight'){showFlight()}else showRest(m==='night-sleep')}}
-new MutationObserver(sync).observe(world,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',sync);setInterval(sync,200);sync();
+let active=true;const sceneActive=()=>!document.hidden&&(g.BattleNav?.isCityOpen()||!g.Journey?.isFighting()&&document.body.dataset.journey!=='open');
+function sync(){const now=performance.now(),night=world.classList.contains('night');active=sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;const m=clock.tick(now,night,active&&!reduce.matches);world.dataset.dragonMode=m;world.dataset.dragonNextFlight=String(Math.round(clock.snapshot().next));if(m!==visual){visual=m;if(m==='flight'){showFlight()}else showRest(m==='night-sleep')}}
+new MutationObserver(sync).observe(world,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',sync);reduce.addEventListener?.('change',sync);setInterval(sync,200);sync();
 // Separate lightweight canvas: occasional pink maple leaves travel downwind from trees around city.
 const fall=document.createElement('canvas');fall.id='cityMapleAmbient';fall.width=701;fall.height=561;layer.append(fall);const c=fall.getContext('2d');
 const points=[[122,45],[363,67],[1245,48],[45,369],[44,566],[339,689],[1360,380],[1310,600],[1330,942],[70,1050],[770,864],[960,643]];
@@ -70,7 +72,7 @@ function guardianGrid(){
 }
 function guardianDetail(id){
  const game=guardianGame(),def=game.guardianById(id);if(!def)return;
- guardianSelected=id;guardianAngle='front';guardianMotion=false;
+ guardianSelected=id;guardianAngle='front';guardianMotion=false;window.NewNotices?.read('item','spirits:'+id);
  sq('guardianGrid').hidden=true;sq('guardianDetail').hidden=false;sq('guardianBack').hidden=guardianBag;
  st('guardianBack','‹ '+gw().back);st('guardianMessage','');
  for(const angle of angles){const pre=new Image();pre.src=guardianArt(id,angle+'.png')}
@@ -92,7 +94,7 @@ function renderGuardianDetail(){
 }
 function openShop(id=null){
  const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
- guardianBag=typeof id==='string';st('spiritShopTitle',w.title);st('spiritShopText',guardianBag?'':w.notice);st('spiritShopClose',guardianBag?w.back:w.close);
+ guardianBag=typeof id==='string';st('spiritShopTitle',w.title);st('spiritShopText',guardianBag?'':w.notice);{const b=sq('spiritShopClose'),label=guardianBag?w.back:w.close;b.classList.toggle('cityReturnOrbButton',!guardianBag);if(guardianBag)b.textContent=label;else b.innerHTML='<img class="cityReturnOrbGlyph" src="assets/battle-hud/city-orb-3d.webp?v=92-3d-city-orb" alt="" draggable="false">';b.title=label;b.setAttribute('aria-label',label)};
  sq('guardianCloseX').setAttribute('aria-label',w.close);st('guardianMessage','');
  if(guardianBag)guardianDetail(id);else guardianGrid();if(!dlg.open)dlg.showModal();
 }
@@ -188,14 +190,14 @@ function renderBagTabs(){
 }
 function eggName(k){if(k==='sacred')return ({zh:'圣蛋',en:'Sacred Egg',ja:'聖なる卵',ko:'성스러운 알'})[language()]||'Sacred Egg';return (typeof eggWords!=='undefined'?eggWords[language()]?.[k]:null)||({normal:'Common egg',rare:'Elite egg',legendary:'Legendary egg'})[k]}
 function renderBagCard(id,name,count,kind,extra=''){
- const knownSpirit=kind==='spirits'&&game.guardianById?.(id);const tile=document.createElement(knownSpirit?'button':'div');tile.className='bag-item';tile.dataset.bagItem=id;if(knownSpirit){tile.type='button';tile.dataset.guardian=id;tile.onclick=()=>window.GuardianShop?.openInventoryDetail(id)}
+ const knownSpirit=kind==='spirits'&&game.guardianById?.(id);const tile=document.createElement(knownSpirit?'button':'div');tile.className='bag-item';tile.dataset.bagItem=id;if(kind!=='incubation'){tile.dataset.noticeItem=kind+':'+id;if(!knownSpirit){tile.tabIndex=0;tile.setAttribute('role','button')}}if(knownSpirit){tile.type='button';tile.dataset.guardian=id;tile.onclick=()=>window.GuardianShop?.openInventoryDetail(id)}
  const artBox=document.createElement('span');artBox.className='bag-item-art';
  if(kind==='eggs'||kind==='incubation'){
   artBox.classList.add('eggArt','egg-'+id);
   const im=document.createElement('img');im.src='assets/nav/egg.webp';im.alt='';im.draggable=false;artBox.append(im)
  }else if(knownSpirit){const im=document.createElement('img');im.src='assets/guardians/'+id+'/source.png?v=74-guardians';im.alt='';im.draggable=false;artBox.append(im)}else if(kind==='gems'){
   const gem=document.createElement('span');gem.className='bag-gem-icon';gem.style.setProperty('--gem-color',bagGemColors[id]||'#9876b2');gem.textContent='◆';artBox.append(gem)
- }else{artBox.textContent=bagIcons[kind]||'✦'}
+ }else if(kind==='materials'&&id===game.FORM_HEART_ID){const im=document.createElement('img');im.src=window.FormQuestUI?.heartPath||'assets/materials/form-heart.webp?v=96';im.alt='';im.draggable=false;artBox.append(im)}else{artBox.textContent=bagIcons[kind]||'✦'}
  const meta=document.createElement('div'),title=document.createElement('strong');title.textContent=name;meta.append(title);
  if(extra){const info=document.createElement('small');info.textContent=extra;meta.append(info)}
  const qn=document.createElement('b');qn.className='bag-item-quantity';qn.textContent='×'+count;tile.append(artBox,meta,qn);return tile;
@@ -215,7 +217,7 @@ function renderBagItems(){
  else if(kind==='eggs'){for(const k of eggKeys){const count=s.eggs?.[k]||0;if(count>0)items.push(renderBagCard(k,eggName(k),count,'eggs',w.available))}if(s.sacredEggs>0)items.push(renderBagCard('sacred',eggName('sacred'),s.sacredEggs,'eggs',w.available))}
  else{
   const map={spirits:s.spiritInventory,materials:s.materialInventory,quests:s.questInventory}[kind]||{};
-  for(const [id,count] of Object.entries(map))if(Number.isSafeInteger(count)&&count>0)items.push(renderBagCard(id,kind==='spirits'&&game.guardianById?.(id)?game.guardianName(id,language()):id,count,kind))
+  for(const [id,count] of Object.entries(map))if(Number.isSafeInteger(count)&&count>0)items.push(renderBagCard(id,kind==='spirits'&&game.guardianById?.(id)?game.guardianName(id,language()):kind==='materials'&&id===game.FORM_HEART_ID?(window.FormQuestUI?.name()||id):id,count,kind))
  }
  root.replaceChildren(...items);
  q('bagOtherEmpty').hidden=items.length>0;
@@ -265,7 +267,7 @@ function renderList(){
   const meta=document.createElement('small');meta.textContent=w.grades[grades.indexOf(item.grade)]+' · '+w.tribes[item.tribeIndex]+w.exclusive+' · '+w.roles[roles.indexOf(item.role)];
   const foot=document.createElement('span');foot.className='weapon-tile-foot';const count=document.createElement('span');count.textContent=w.itemCount+' ×'+game.weaponCount(s,item.id);
   const p=document.createElement('b');p.textContent=bagMode?w.browse:sign+item.price;foot.append(count,p);btn.append(img,title,meta,foot);
-  btn.onclick=()=>{selected=item.id;currentView='front';status('');renderDetail();};return btn;
+  btn.onclick=()=>{selected=item.id;currentView='front';status('');renderDetail();window.NewNotices?.read('item','weapons:'+item.id)};return btn;
  }));grid.scrollTop=scroll;
  q('weaponEmpty').hidden=items.length!==0;text('weaponEmpty',bagMode&&!inventoryTotal(s)?w.inventoryEmpty:w.empty);
  signature=inventorySignature(s);updateStats();
@@ -346,7 +348,7 @@ function openMode(inventory){
  if(!game?.WEAPONS||!safeState())return;
  bagMode=!!inventory;bagCategory='weapons';ownedFilter=false;filter='all';gradeFilter='all';selected=null;status('');q('bagWallet').hidden=!bagMode;q('bagCategoryBar').hidden=!bagMode;
  const w=words();text('weaponShopTitle',bagMode?BW().title:w.title);text('weaponClerk',bagMode?'':w.clerk);
- dlg.classList.toggle('inventory-mode',bagMode);text('weaponNotice',bagMode?BW().notice:w.notice);text('weaponShopClose',w.close);q('weaponShopX').setAttribute('aria-label',w.close);
+ dlg.classList.toggle('inventory-mode',bagMode);text('weaponNotice',bagMode?BW().notice:w.notice);{const b=q('weaponShopClose');b.classList.add('cityReturnOrbButton');b.innerHTML='<img class="cityReturnOrbGlyph" src="assets/battle-hud/city-orb-3d.webp?v=92-3d-city-orb" alt="" draggable="false">';b.title=w.close;b.setAttribute('aria-label',w.close)};q('weaponShopX').setAttribute('aria-label',w.close);
  resetList();if(!dlg.open)dlg.showModal();q('weaponShopX').focus();
 }
 q('weaponShopX').onclick=q('weaponShopClose').onclick=()=>dlg.close();

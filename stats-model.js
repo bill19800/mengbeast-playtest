@@ -23,6 +23,22 @@ const roles=[
  {id:30,name:['花叶守护灵','Petal Guardian','花葉の守護霊','꽃잎 수호령'],role:['辅助','Support','補助','지원'],points:[4,10,12,23,15,16],recommend:[0,1,3,7,3,6],hp0:45,energy:'spirit',primary:'wil',skills:[['花粉攻击','Pollen Orb','花粉攻撃','꽃가루 공격',0,0],['金叶庇护','Golden Leaf Guard','金葉の加護','황금 잎 보호',14,8],['净露花粉','Cleansing Dew','清露花粉','정화 이슬',22,10],['花叶同心','Petal Communion','花葉同心','꽃잎의 마음',52,18]],idea:['护盾、净化、持续治疗','Shield, cleanse, heal over time','盾・浄化・継続回復','보호막·정화·지속 치유']}
 ];
 const CN=g.CreatureNames||(typeof module!=='undefined'?require('./creature-names.js'):null);
+// Wavecurl: native Water assassin, agility/spirit specialization. No transformation stats.
+roles.push({id:32,name:['浪卷兽','Wavecurl','浪巻獣','물결말이'],role:['突袭刺客','Assassin','奇襲暗殺者','기습 암살자'],roleKey:'assassin',kind:'assassin',
+ points:[9,26,4,29,6,6],fixedWeights:[12,34,5,38,8,7],recommend:[0,8,0,10,1,1],hp0:48,energy:'spirit',primary:'spi',
+ skills:[
+ ['水刃普攻','Water Blade','水刃攻撃','물칼날 공격',0,0],
+ ['水梭突袭','Wave Dash','水梭突襲','물살 습격',16,5.8],
+ ['浪尾锁喉','Tail Lock','波尾拘束','파도 꼬리 속박',24,8.5],
+ ['水影折返','Ebb Retreat','水影折返','물그림자 후퇴',16,10.5],
+ ['九曲穿潮','Ninefold Tide','九曲穿潮','아홉 굽이 파도',58,16.5]],
+ skillRules:Object.freeze({
+ basic:Object.freeze({damage:1.12,windup:.24,cd:.70,energy:0,attack:'magic'}),
+ dash:Object.freeze({cd:5.8,cost:16,damage:1.65,windup:.22,speed:4.2,movement:true,attack:'magic'}),
+ tail:Object.freeze({cd:8.5,cost:24,damage:1.95,root:1,rootType:'movement',attack:'magic'}),
+ retreat:Object.freeze({cd:10.5,cost:16,damage:0,speed:3.5,movement:true,invulnerable:false}),
+ ultimate:Object.freeze({cd:16.5,cost:58,windup:1,targets:3,damage:1.55,speed:4.4,movement:true,repeatTargets:false,invulnerable:false,teleport:false,attack:'magic'})}),
+ idea:['高速贴身法伤刺客，卷尾限制移动，退潮真实撤离，九曲穿潮蓄力1秒后依次袭击最多3个不同目标，每次155%法攻。幻化只改变外观。','Fast magic-damage assassin: root movement with the tail, retreat by moving, then charge for 1 second and strike up to three distinct enemies for 155% magic ATK each. Appearance changes no combat stats.','高速魔法刺客。尾で移動を制限し、実際に後退する。1秒溜めて異なる最大3体へ魔法攻撃力155%ずつ。外見変化は戦闘能力に影響しない。','빠른 마법 암살자. 꼬리로 이동을 제한하고 직접 후퇴하며, 1초 충전 후 서로 다른 최대 3명에게 각각 마법 공격력 155% 피해. 외형은 전투 능력에 영향을 주지 않습니다.']});
 const coreRoles=roles.slice();
 const shared={
 fighter:{role:['战士','Warrior','戦士','전사'],skills:[['轻撞','Light bump','軽い体当たり','가벼운 충돌',0,0],['蓄力撞击','Charged bump','溜め体当たり','충전 충돌',18,7]]},
@@ -37,18 +53,18 @@ function apportion(weights,total){
  const sum=weights.reduce((a,b)=>a+b,0);const exact=weights.map(w=>w*total/sum),out=exact.map(Math.floor);let left=total-out.reduce((a,b)=>a+b,0);const order=exact.map((v,i)=>[i,v-out[i],weights[i]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[0]-b[0]);for(let i=0;i<left;i++)out[order[i][0]]++;return out
 }
 function fixedAllocation(role,total){
- const out=role.points.slice(),sum=out.reduce((a,b)=>a+b,0);
+ const out=role.points.slice(),sum=out.reduce((a,b)=>a+b,0),weights=role.fixedWeights||role.points,weightSum=weights.reduce((a,b)=>a+b,0);
  for(let t=sum+1;t<=total;t++){let best=0;
-  for(let i=1;i<out.length;i++){const diff=role.points[i]*t/sum-out[i],prev=role.points[best]*t/sum-out[best];if(diff>prev+1e-9||(Math.abs(diff-prev)<1e-9&&role.points[i]>role.points[best]))best=i;}
+  for(let i=1;i<out.length;i++){const diff=weights[i]*t/weightSum-out[i],prev=weights[best]*t/weightSum-out[best];if(diff>prev+1e-9||(Math.abs(diff-prev)<1e-9&&weights[i]>weights[best]))best=i;}
   out[best]++;
  }return out;
 }
-function budget(quality,level){const q=qualities[quality],L=clamp(Math.floor(level)||1,1,50);return {fixed:q.fixed+3*(L-1),free:q.free+2*(L-1),total:q.fixed+q.free+5*(L-1),level:L}}
+function budget(quality,level){const rules=g.CityState||(typeof module!=='undefined'?require('./city-state.js'):null),qi=clamp(Math.floor(quality)||0,0,3),q=qualities[qi],L=rules.levelForQuality(qi,level),growth=rules.levelGrowth(L),fixed=q.fixed+Math.floor(3*growth+1e-8),free=rules.freePointBudget(qi,L);return {fixed,free,total:fixed+free,level:L,growthLevel:growth+1}}
 function effective(x,budget){const a=.35*budget,b=.15*budget;return Math.min(x,a)+.70*Math.min(Math.max(0,x-a),b)+.35*Math.max(0,x-a-b)}
 function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
  quality=role.eliteSpecies?clamp(quality,2,3):role.ordinary?Math.min(2,quality):quality;const bd=budget(quality,level),fix=fixedAllocation(role,bd.fixed),alloc=assigned.map(x=>Math.max(0,Math.floor(x)||0)),used=alloc.reduce((a,b)=>a+b,0);
  if(used>bd.free)throw new RangeError('points exceed budget');
- const raw=fix.map((v,i)=>v+alloc[i]),eff=raw.map(x=>effective(x,bd.total)),[str,agi,def,spi,vit,wil]=eff,L=bd.level;
+ const raw=fix.map((v,i)=>v+alloc[i]),eff=raw.map(x=>effective(x,bd.total)),[str,agi,def,spi,vit,wil]=eff,L=bd.growthLevel;
  const result={...bd,fix,raw,alloc,eff,used,remaining:bd.free-used,hp:Math.round(role.hp0+4*vit+1.6*(L-1)),
  patk:+(9+.44*str+.30*(L-1)).toFixed(1),matk:+(8+.47*spi+.30*(L-1)).toFixed(1),heal:+(8+.43*spi+.26*(L-1)).toFixed(1),
  pdr:Math.min(.60,def/(def+65+1.2*(L-1))),mdr:Math.min(.55,wil/(wil+90+1.3*(L-1))),
@@ -59,5 +75,20 @@ function derive(role,quality,level,assigned=[0,0,0,0,0,0]){
  if(role.ordinary){const e=role.eliteSpecies;result.hp=Math.round(result.hp*(e?.96:.90));for(const k of ['patk','matk','heal'])result[k]=+(result[k]*(e?.94:.88)).toFixed(1);for(const k of ['pdr','mdr','cc','evade'])result[k]*=e?.95:.90;result.movement*=e?.985:.97;result.attackSpeed*=e?.985:.97;result.regen=+(result.regen*(e?.94:.88)).toFixed(2);for(const k of ['spirit','resourceMax','resourceStart'])result[k]=Math.max(1,Math.round(result[k]*(e?.98:.95)));}
  return result
 }
-const api={attrs,qualities,roles,apportion,fixedAllocation,budget,effective,derive};if(typeof module!=='undefined')module.exports=api;else g.StatsLab=api;
+// Special techniques use only the extra effective attribute investment above
+// this same creature's fixed allocation. Unspent, quality and level alone never
+// change an approved skill's base duration/speed.
+function skillAffinity(block,index,limit){if(!block||!Array.isArray(block.fix)||!Array.isArray(block.eff)||!Number.isFinite(block.total)||!Number.isFinite(block.eff[index])||!Number.isFinite(block.fix[index]))return 1;const base=effective(block.fix[index],block.total),delta=Math.max(0,block.eff[index]-base)/Math.max(12,base);return 1+limit*(1-Math.exp(-delta/.5))}
+function skillModifiers(id,block){
+ const common={tailControl:1,dashSpeed:1,retreatSpeed:1};
+ switch(Number(id)){
+  case 25:return {...common,bindControl:skillAffinity(block,3,.25)};
+  case 26:return {...common,stunControl:skillAffinity(block,0,.25)};
+  case 28:return {...common,palmControl:skillAffinity(block,3,.25)};
+  case 29:return {...common,guardDuration:skillAffinity(block,2,.25)};
+  case 32:return {tailControl:skillAffinity(block,3,.25),dashSpeed:skillAffinity(block,1,.15),retreatSpeed:skillAffinity(block,1,.15)};
+  default:return common;
+ }
+}
+const api={attrs,qualities,roles,apportion,fixedAllocation,budget,effective,derive,skillAffinity,skillModifiers};if(typeof module!=='undefined')module.exports=api;else g.StatsLab=api;
 })(globalThis);

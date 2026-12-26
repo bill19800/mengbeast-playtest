@@ -1,0 +1,12 @@
+/* All actual main-city navigation buttons use the same 3D miniature globe.
+   List/back and close-X controls are untouched. */
+#equipmentShopDialog #weaponShopClose.cityReturnOrbButton,#spiritShopDialog #spiritShopClose.cityReturnOrbButton,#enter.cityReturnOrbButton{
+ display:grid;place-items:center;width:64px;height:64px;min-height:44px;min-width:44px;max-width:64px;margin:8px auto 10px;padding:0;border:0;border-radius:50%;
+ background:none!important;box-shadow:none!important;cursor:pointer;color:transparent;
+}
+#enter.cityReturnOrbButton::after{display:none}
+#equipmentShopDialog #weaponShopClose .cityReturnOrbGlyph,#spiritShopDialog #spiritShopClose .cityReturnOrbGlyph,#enter .cityReturnOrbGlyph{
+ display:block;width:60px;height:60px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 3px #3b503a80)
+}
+.cityReturnOrbButton:active .cityReturnOrbGlyph{transform:scale(.92)}
+.cityReturnOrbButton:focus-visible{outline:2px solid #cdb87e;outline-offset:1px}

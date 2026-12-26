@@ -15,8 +15,8 @@
  };
  const left=make(-1),right=make(1);app.append(left,right);
  function labels(){const labels=names[lang?.value]||names.en;left.setAttribute('aria-label',labels[0]);right.setAttribute('aria-label',labels[1]);}
- function update(){const max=Math.max(0,view.scrollWidth-view.clientWidth),x=Math.max(0,Math.min(max,view.scrollLeft)),panel=document.getElementById('drawer'),journey=document.getElementById('journeyPage'),inactive=(panel&&!panel.hidden)||(journey&&!journey.hidden);left.hidden=!!inactive||max<=2||x<=2;right.hidden=!!inactive||max<=2||x>=max-2;}
- view.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update,{passive:true});lang?.addEventListener('change',labels);
+ function update(){const max=Math.max(0,view.scrollWidth-view.clientWidth),x=Math.max(0,Math.min(max,view.scrollLeft)),panel=document.getElementById('drawer'),journey=document.getElementById('journeyPage'),inactive=(panel&&!panel.hidden)||(journey&&!journey.hidden&&!window.BattleNav?.isCityOpen());left.hidden=!!inactive||max<=2||x<=2;right.hidden=!!inactive||max<=2||x>=max-2;}
+ window.addEventListener('battlecityvisibility',update);view.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update,{passive:true});lang?.addEventListener('change',labels);
  for(const el of [document.getElementById('drawer'),document.getElementById('journeyPage')])if(el)new MutationObserver(update).observe(el,{attributes:true,attributeFilter:['hidden']});
  if(window.ResizeObserver)new ResizeObserver(update).observe(view);labels();update();requestAnimationFrame(update);
 })();

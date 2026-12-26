@@ -1,0 +1,72 @@
+/* Compact backpack only. Thumbnail area is approximately one-sixth of the previous artwork.
+   The full detail views, merchant product cards, navigation orb and font sizes remain unchanged. */
+#equipmentShopDialog.inventory-mode #weaponGrid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+ max-height:43dvh;align-items:stretch;min-width:0;padding:1px 1px 3px
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile{
+ display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto auto;
+ align-content:center;align-items:center;justify-items:start;column-gap:5px;row-gap:2px;
+ min-width:0;min-height:64px;width:100%;padding:5px 5px 4px;text-align:left;border-radius:8px
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile img{
+ grid-column:1;grid-row:1 / span 2;width:48px;height:40px;max-width:48px;max-height:40px;object-fit:contain;
+ align-self:center;justify-self:center;filter:drop-shadow(0 1px 1px #66533645)
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile strong{
+ grid-column:2;grid-row:1;text-align:left;max-width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.14
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile small{
+ grid-column:2;grid-row:2;text-align:left;max-width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.15
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile-foot{
+ grid-column:1 / -1;grid-row:3;min-width:0;gap:3px;width:100%;padding:3px 0 0;flex-wrap:wrap;line-height:1.1
+}
+#equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile-foot b{white-space:normal}
+#equipmentShopDialog.inventory-mode #bagItems,
+#equipmentShopDialog.inventory-mode #bagIncubatingList{
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch
+}
+#equipmentShopDialog.inventory-mode #bagItems{max-height:42dvh}
+#equipmentShopDialog.inventory-mode .bag-item{
+ min-height:44px;min-width:0;padding:5px;gap:5px;width:100%;box-sizing:border-box;
+ text-align:left;border-radius:7px
+}
+#equipmentShopDialog.inventory-mode .bag-item-art{
+ width:16px;height:18px;font-size:12px;flex:0 0 16px;display:grid;place-items:center
+}
+#equipmentShopDialog.inventory-mode .bag-item-art img{
+ width:16px;height:18px;max-width:16px;max-height:18px;object-fit:contain
+}
+#equipmentShopDialog.inventory-mode .bag-gem-icon{
+ font-size:13px;line-height:1;filter:drop-shadow(0 1px 1px #6f563744)
+}
+#equipmentShopDialog.inventory-mode .bag-item>div{gap:2px;min-width:0}
+#equipmentShopDialog.inventory-mode .bag-item strong,
+#equipmentShopDialog.inventory-mode .bag-item small{overflow-wrap:anywhere;line-height:1.18}
+#equipmentShopDialog.inventory-mode .bag-item-quantity{max-width:36%;min-width:0;flex-shrink:0}
+#equipmentShopDialog.inventory-mode #bagCategoryBar button{min-height:44px}
+#equipmentShopDialog.inventory-mode #weaponDetailBack,
+#equipmentShopDialog.inventory-mode #weaponShopClose{min-height:44px}
+@media(min-width:700px){
+ #equipmentShopDialog.inventory-mode #weaponGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:48dvh}
+ #equipmentShopDialog.inventory-mode #bagItems,
+ #equipmentShopDialog.inventory-mode #bagIncubatingList{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:350px){
+ #equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile{column-gap:3px;padding:4px}
+ #equipmentShopDialog.inventory-mode #weaponGrid .weapon-tile-foot{gap:2px}
+ #equipmentShopDialog.inventory-mode .bag-item{padding:4px;gap:3px}
+}
+
+/* The original global button fill made owned guardian names and quantities too dark.
+   Match other inventory cards, while preserving their native button action. */
+#equipmentShopDialog.inventory-mode #bagItems .bag-item[data-guardian]{
+ background:linear-gradient(140deg,#fcf2d9,#ebdfbf)!important;color:#665338!important;
+ border:1px solid #c6b38a!important;box-shadow:none
+}
+#equipmentShopDialog.inventory-mode #bagItems .bag-item[data-guardian] .bag-item-quantity{color:#536b3e}
+#equipmentShopDialog.inventory-mode #bagItems .bag-item[data-guardian]:hover,
+#equipmentShopDialog.inventory-mode #bagItems .bag-item[data-guardian]:focus-visible{
+ background:#e8ecc9!important;outline:2px solid #8f9b68;outline-offset:-2px
+}

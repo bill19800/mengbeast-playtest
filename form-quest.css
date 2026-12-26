@@ -1,0 +1,24 @@
+
+.formQuestDetail,.formQuestShop,.formQuestSection{position:relative;display:grid;gap:7px;padding:10px;border:1px solid #d3b984;border-radius:12px;background:linear-gradient(140deg,#fff5dd,#f5e6c5);color:#63513a;text-align:left;margin:8px 0;box-shadow:inset 0 1px 0 #fff9df}
+.formQuestDetail{z-index:5;margin:8px 4px}
+.formQuestHeading{display:flex;align-items:center;gap:8px;line-height:1.15;color:#79562f}
+.formQuestHeading strong{font-weight:800;font-size:16px}
+.formHeartArt{width:49px;height:49px;object-fit:contain;flex:none}
+.formQuestPreview{width:min(122px,46%);height:auto;aspect-ratio:1;object-fit:contain;justify-self:center}
+.formQuestCondition{display:flex;align-items:center;justify-content:space-between;gap:5px;color:#74614b;font-size:13px;line-height:1.25}
+.formQuestCondition b{white-space:nowrap;color:#995e58;font-weight:800}
+.formQuestCondition[data-ok=true] b{color:#4b8259}
+.formQuestAction{min-height:44px;padding:6px 9px;border:1px solid #c4a46d;border-radius:10px;background:linear-gradient(#fff4d1,#e6c58b);font-size:13px;font-weight:760;color:#624b2f;text-align:center;cursor:pointer}
+.formQuestAction:disabled{opacity:.52;cursor:default}
+.formQuestActions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.formQuestActions>.formQuestAction:first-child{grid-column:1/-1}
+.formQuestHint{font-size:12px;line-height:1.4;color:#766550;display:block}
+.formQuestDone{color:#4d805c;font-weight:800;font-size:14px;text-align:center}
+.formQuestPrice{font-size:20px;color:#79522c;font-weight:850}
+.formQuestTask{display:grid;gap:6px;border:1px solid #d9c89d;border-radius:9px;padding:9px;background:#fff7e4;position:relative}
+.formQuestTask>strong{font-weight:800}
+.formQuestTrack{height:6px;border-radius:4px;background:#dbcaa9;overflow:hidden}
+.formQuestTrack>i{display:block;height:100%;background:linear-gradient(90deg,#84a36e,#c7d39a);border-radius:4px}
+.ownedCompact>.formQuestAction{margin:3px 5px;max-width:calc(100% - 10px);width:100%;min-height:44px}
+
+.formQuestDoneCompact{display:block;text-align:center;color:#6b8052;font-size:12px;font-weight:800;margin:2px 5px;pointer-events:none}.formQuestCompleteActions>.formQuestAction:first-child{grid-column:auto}

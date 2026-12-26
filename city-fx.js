@@ -2,7 +2,7 @@
    Drawn exclusively over the existing city artwork; no gameplay state changes. */
 (function(){'use strict';
 const canvas=document.getElementById('cityFx'),ambient=document.getElementById('cityAmbient'),lightCtx=canvas.getContext('2d'),ambientCtx=ambient.getContext('2d'),art=document.getElementById('land'),world=document.getElementById('world'),W=1402,H=1122;
-if(!lightCtx||!ambientCtx)return;let g=ambientCtx;let smoothNight=world.classList.contains('night')?1:0,last=0,tick=0,start=performance.now(),nightStart=0,prevTarget=world.classList.contains('night')?1:0;const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+if(!lightCtx||!ambientCtx)return;const cityArt=()=>window.CityStationArt?.sample||art;let g=ambientCtx;let smoothNight=world.classList.contains('night')?1:0,last=0,tick=0,start=performance.now(),nightStart=0,prevTarget=world.classList.contains('night')?1:0;const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(a,x=0,y=1)=>Math.max(x,Math.min(y,a)),lerp=(a,b,p)=>a+(b-a)*p,pi=Math.PI;
 function ell(x,y,rx,ry,color,angle=0){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,angle,0,2*pi);g.fill()}
 function line(points,color,width=1){g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);g.stroke()}
@@ -58,7 +58,7 @@ const waterCtx=waterLayer.getContext('2d'),maskCtx=waterMask.getContext('2d',{wi
 function prepareWaterMask(){if(maskReady)return true;if(!art.complete||!art.naturalWidth||!waterCtx||!maskCtx)return false;
  // Color mask is derived at runtime from the approved background and intersected
  // with our map-space water polygons. Warm rocks and green foliage remain untouched.
- try{maskCtx.clearRect(0,0,W,H);maskCtx.drawImage(art,0,0,W,H);const img=maskCtx.getImageData(0,0,W,H),a=img.data;for(let i=0;i<a.length;i+=4){const r=a[i],gg=a[i+1],b=a[i+2];const blue=Math.min(gg-r,b-r);const mild=gg>=85&&b>=80&&gg<b+36;const alpha=mild?clamp((blue-4)/11):0;a[i]=255;a[i+1]=255;a[i+2]=255;a[i+3]=Math.round(alpha*255)}maskCtx.putImageData(img,0,0);maskReady=true;return true}catch(e){return false}}
+ try{maskCtx.clearRect(0,0,W,H);maskCtx.drawImage(cityArt(),0,0,W,H);const img=maskCtx.getImageData(0,0,W,H),a=img.data;for(let i=0;i<a.length;i+=4){const r=a[i],gg=a[i+1],b=a[i+2];const blue=Math.min(gg-r,b-r);const mild=gg>=85&&b>=80&&gg<b+36;const alpha=mild?clamp((blue-4)/11):0;a[i]=255;a[i+1]=255;a[i+2]=255;a[i+3]=Math.round(alpha*255)}maskCtx.putImageData(img,0,0);maskReady=true;return true}catch(e){return false}}
 function paintWater(t){if(!waterCtx)return;g=waterCtx;g.clearRect(0,0,W,H);flow(t,0);fish(t,0);lily(t,0);if(prepareWaterMask()){g.globalCompositeOperation='destination-in';g.drawImage(waterMask,0,0);g.globalCompositeOperation='source-over'}g=ambientCtx;g.drawImage(waterLayer,0,0)}
 
 const fallPattern=waterCtx.createPattern(fallTile,'repeat'),streamPattern=waterCtx.createPattern(streamTile,'repeat');
@@ -106,12 +106,12 @@ const roofLeaves=[
 const lanterns=[
  {x:593,y:186,p:[[581,190],[603,191],[611,207],[608,222],[600,231],[587,228],[580,216]],amp:.11},
  {x:803,y:179,p:[[791,181],[810,184],[818,196],[816,210],[807,220],[793,218],[789,203]],amp:.095},
- {x:1038,y:234,p:[[1028,239],[1046,239],[1053,255],[1051,275],[1039,280],[1029,275],[1024,259]],amp:.084},
- {x:1306,y:235,p:[[1295,240],[1316,241],[1323,258],[1320,277],[1304,281],[1294,270],[1291,254]],amp:.1},
+ {x:1025,y:247,p:[[1016,249],[1035,249],[1040,260],[1038,277],[1027,285],[1015,277],[1010,264]],amp:.084},
+ {x:1302,y:250,p:[[1292,252],[1313,250],[1319,262],[1317,282],[1304,290],[1291,280],[1285,265]],amp:.1},
  {x:837,y:427,p:[[824,431],[845,432],[851,449],[850,468],[836,473],[824,466],[821,448]],amp:.09},
  {x:413,y:814,p:[[400,818],[425,819],[431,833],[431,851],[419,869],[403,868],[395,853],[396,833]],amp:.09}
 ];
-function patch(obj,t,i,n){if(!art.complete||!art.naturalWidth)return;g.save();const a=Math.sin(t*1.2+i*.85)*obj.amp;g.translate(obj.x,obj.y);g.rotate(a);g.translate(-obj.x,-obj.y);poly(obj.p);g.clip();g.drawImage(art,0,0,W,H);g.restore()}
+function patch(obj,t,i,n){if(!art.complete||!art.naturalWidth)return;g.save();const a=Math.sin(t*1.2+i*.85)*obj.amp;g.translate(obj.x,obj.y);g.rotate(a);g.translate(-obj.x,-obj.y);poly(obj.p);g.clip();g.drawImage(cityArt(),0,0,W,H);g.restore()}
 
 // Edge-pinned horizontal texture deformation: full original patches are redrawn
 // every frame, rather than overlaying a rotating duplicate on static artwork.
@@ -120,12 +120,12 @@ function patch(obj,t,i,n){if(!art.complete||!art.naturalWidth)return;g.save();co
 const eggSprout={x:117,y:615,w:157,h:63,amp:5.4,kind:'roof'};
 const eggLantern={x:385,y:779,w:66,h:112,amp:13,kind:'lantern'};
 function shapeWind(o,t,p){const wave=Math.sin(t*1.7+(o.kind==='roof'?0:.7))*.78+Math.sin(t*.71+.4)*.22;const envelope=Math.sin(pi*p)*(o.kind==='roof'?1-.48*p:Math.min(1,p*2.2));return wave*o.amp*envelope}
-function warpRect(o,t){if(!art.complete||!art.naturalWidth)return;const cut=o.w*.52,step=4;for(let i=0;i<o.h;i+=step){const h=Math.min(step,o.h-i),p=(i+h/2)/o.h,d=shapeWind(o,t,p),left=cut+d;g.drawImage(art,o.x,o.y+i,cut,h,o.x,o.y+i,left,h);g.drawImage(art,o.x+cut,o.y+i,o.w-cut,h,o.x+left,o.y+i,o.w-left,h)}}
+function warpRect(o,t){if(!art.complete||!art.naturalWidth)return;const cut=o.w*.52,step=4;for(let i=0;i<o.h;i+=step){const h=Math.min(step,o.h-i),p=(i+h/2)/o.h,d=shapeWind(o,t,p),left=cut+d;g.drawImage(cityArt(),o.x,o.y+i,cut,h,o.x,o.y+i,left,h);g.drawImage(cityArt(),o.x+cut,o.y+i,o.w-cut,h,o.x+left,o.y+i,o.w-left,h)}}
 function sway(t,n){lanterns.forEach((l,i)=>{if(i!==5)patch(l,t,i+4,n)});/* L69 independent animated sprout */warpRect(eggLantern,t)}
 // Additional individual leaves blowing across the walkways, not constant confetti.
 function breezy(t,n){for(let i=0;i<5;i++){const q=((t*.068+i*.217)%1);if(q<.15||q>.78)continue;const x=(225+i*242+q*175)%W,y=174+i*145+Math.sin(q*5+i)*18+q*52;g.save();g.translate(x,y);g.rotate(q*3+Math.sin(t+i)*.4);g.globalAlpha=.8*Math.sin((q-.15)/.63*pi);g.beginPath();g.moveTo(-4,0);g.bezierCurveTo(-2,-5,5,-5,9,0);g.bezierCurveTo(5,3,1,4,-4,0);g.fillStyle=n>.4?'#9baa75':'#b6bc6d';g.fill();g.strokeStyle='#7e8353';g.lineWidth=.6;g.stroke();g.restore()}}
-const lights=[[131,479,15,26,45],[167,484,15,23,38],[640,425,18,24,43],[885,472,21,22,50],[914,473,15,21,40],[907,581,13,21,38],[1080,617,13,22,42],[1154,233,24,17,53],[1068,300,16,23,40],[1332,291,13,16,35],[1096,869,12,13,34],[319,834,14,20,43],[116,846,18,21,40],[582,1000,18,24,40]];
-function glowWindows(t,n){if(n<.01)return;for(let i=0;i<lights.length;i++){const [x,y,rx,ry,r]=lights[i],f=.93+.07*Math.sin(t*.9+i*1.11);halo(x,y,r,n*.22*f);if(art.complete&&art.naturalWidth){g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*pi);g.clip();g.globalAlpha=n*.62*f;g.drawImage(art,0,0,W,H);g.restore()}halo(x,y,Math.max(rx,ry)*1.05,n*.12*f)}}
+const lights=[[131,479,15,26,45],[167,484,15,23,38],[640,425,18,24,43],[885,472,21,22,50],[914,473,15,21,40],[907,581,13,21,38],[1080,617,13,22,42],[1005,290,13,17,39],[1341,290,13,17,39],[1096,869,12,13,34],[319,834,14,20,43],[116,846,18,21,40],[582,1000,18,24,40]];
+function glowWindows(t,n){if(n<.01)return;for(let i=0;i<lights.length;i++){const [x,y,rx,ry,r]=lights[i],f=.93+.07*Math.sin(t*.9+i*1.11);halo(x,y,r,n*.22*f);if(art.complete&&art.naturalWidth){g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*pi);g.clip();g.globalAlpha=n*.62*f;g.drawImage(cityArt(),0,0,W,H);g.restore()}halo(x,y,Math.max(rx,ry)*1.05,n*.12*f)}}
 
 
 // Night light is attached to the actual crystal facets of the starstone shop, not the counter.
@@ -148,7 +148,7 @@ function glowCrystals(t,n){
  for(let i=0;i<crystalFacets.length;i++){const c=crystalFacets[i],f=.91+.09*Math.sin(t*.78+i*.41);
   halo(c.x,c.y,c.r,n*.24*f,c.c);
   g.save();poly(c.p);g.clip();
-  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.88*f;g.drawImage(art,0,0,W,H);g.globalAlpha=1}
+  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.88*f;g.drawImage(cityArt(),0,0,W,H);g.globalAlpha=1}
   const gr=g.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r*.76);gr.addColorStop(0,'rgba('+c.c+','+(n*.28*f)+')');gr.addColorStop(1,'rgba('+c.c+',0)');g.fillStyle=gr;g.fillRect(c.x-c.r,c.y-c.r,c.r*2,c.r*2);g.restore();
  }
  canvas.dataset.crystalLights=String(crystalFacets.length);
@@ -156,7 +156,7 @@ function glowCrystals(t,n){
 // All ten visible hanging fixtures; the light source is the lantern body, not its hanger.
 const lanternBodies=[
  {x:596,y:213,rx:15,ry:16,r:43,move:0},{x:803,y:205,rx:14,ry:15,r:42,move:1},
- {x:1027,y:265,rx:15,ry:18,r:45,move:2},{x:1304,y:270,rx:15,ry:17,r:45,move:3},
+ {x:1024,y:269,rx:15,ry:17,r:45,move:2},{x:1302,y:272,rx:15,ry:17,r:45,move:3},{x:1176,y:237,rx:10,ry:11,r:32},
  {x:829,y:452,rx:14,ry:17,r:43,move:4},{x:413,y:836,rx:19,ry:20,r:53,egg:true},
  {x:458,y:477,rx:12,ry:14,r:35},{x:581,y:478,rx:8,ry:12,r:29},
  {x:839,y:583,rx:14,ry:11,r:36},{x:969,y:583,rx:14,ry:11,r:36}
@@ -169,7 +169,7 @@ function glowAllLanterns(t,n){
   const x=l.x+dx,y=l.y+dy;
   halo(x,y,l.r,n*.40*f,'255,169,77');halo(x,y+8,l.r*.82,n*.15*f,'255,195,102');
   g.save();g.beginPath();g.ellipse(x,y,l.rx,l.ry,0,0,2*pi);g.clip();
-  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.93*f;g.drawImage(art,dx,dy,W,H);g.globalAlpha=1}
+  if(art.complete&&art.naturalWidth){g.globalAlpha=n*.93*f;g.drawImage(cityArt(),dx,dy,W,H);g.globalAlpha=1}
   const gr=g.createRadialGradient(x,y,0,x,y,Math.max(l.rx,l.ry));gr.addColorStop(0,'rgba(255,225,149,'+(n*.47*f)+')');gr.addColorStop(.65,'rgba(255,181,94,'+(n*.22*f)+')');gr.addColorStop(1,'rgba(255,152,66,0)');g.fillStyle=gr;g.fillRect(x-l.rx,y-l.ry,2*l.rx,2*l.ry);g.restore()
  }
  canvas.dataset.lanternLights=String(lanternBodies.length);
@@ -225,7 +225,7 @@ function fireworks(t,n){if(n<.07)return;const period=16;const group=Math.floor(t
   if(age<.24)halo(x,y,20,(.24-age)*1.1*n,pal[0]);
  }
 }
-function frame(now){requestAnimationFrame(frame);if(document.hidden||window.Journey?.isFighting())return;if(now-last<(reduce.matches?66:33))return;const dt=last?Math.min((now-last)/1000,.12):.04;last=now;const target=world.classList.contains('night')?1:0;if(target&&!prevTarget)nightStart=(now-start)/1000;prevTarget=target;smoothNight=reduce.matches?target:lerp(smoothNight,target,1-Math.exp(-dt*5));let t=Math.max(0,(now-start)/1000);
+function frame(now){requestAnimationFrame(frame);if(document.hidden||(window.Journey?.isFighting()&&!window.BattleNav?.isCityOpen()))return;if(now-last<(reduce.matches?66:33))return;const dt=last?Math.min((now-last)/1000,.12):.04;last=now;const target=world.classList.contains('night')?1:0;if(target&&!prevTarget)nightStart=(now-start)/1000;prevTarget=target;smoothNight=reduce.matches?target:lerp(smoothNight,target,1-Math.exp(-dt*5));let t=Math.max(0,(now-start)/1000);
  g=ambientCtx;g.clearRect(0,0,W,H);paintWater(t);sway(t,0);breezy(t,0);birds(t,smoothNight);g=lightCtx;g.clearRect(0,0,W,H);glowWindows(t,smoothNight);glowCrystals(t,smoothNight);glowAllLanterns(t,smoothNight);if(smoothNight<.015){canvas.dataset.crystalLights="0";canvas.dataset.lanternLights="0";}flies(t,smoothNight);fireworks(Math.max(0,t-nightStart),smoothNight);if(++tick%12===0){canvas.dataset.frame=String(tick);ambient.dataset.waterPhase=(t%10).toFixed(2);ambient.dataset.eggLeafOffset=shapeWind(eggSprout,t,.35).toFixed(2);ambient.dataset.eggLanternOffset=shapeWind(eggLantern,t,.68).toFixed(2);canvas.dataset.fireflyCount=smoothNight>.5?String(fireflies.length):"0";ambient.dataset.birdCount=String(drawnBirds);ambient.dataset.lilyPosition=lilyDebug.join(";");ambient.dataset.fishCount=String(fishDebug);ambient.dataset.waterOffset=(t*79%128).toFixed(1);ambient.dataset.waterMaskReady=String(maskReady);}
 }requestAnimationFrame(frame);
 })();

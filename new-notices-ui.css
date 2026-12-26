@@ -1,0 +1,37 @@
+
+/* A tiny, dimensional unread pearl. Read only individual content, never category views. */
+.noticeAnchorStatic{position:relative}
+.newNoticePearl{position:absolute;right:4px;top:4px;z-index:18;pointer-events:none;width:13px;height:13px;border-radius:50%;display:block;background:radial-gradient(circle at 28% 24%,#fff4d2 0 9%,#ff9a87 15%,#fc483a 35%,#bf1c25 69%,#85121f 95%);border:1px solid #ffba89;box-shadow:inset 0 0 2px #ffcfaf,0 2px 3px #76232b99,0 0 4px #f2674b80;transform-origin:center bottom;animation:newPearlBounce 1.5s cubic-bezier(.33,.05,.2,1) infinite}
+@keyframes newPearlBounce{0%,78%,100%{transform:translateY(0) scale(1)}16%{transform:translateY(-4px) scale(.96,1.05)}32%{transform:translateY(0) scale(1.07,.93)}44%{transform:translateY(-1.8px)}}
+@media(prefers-reduced-motion:reduce){.newNoticePearl{animation:none;transform:none}}
+#bottom .newNoticePearl,#battleNav .newNoticePearl{right:7%;top:2px;width:14px;height:14px}
+#places #bookTasks .newNoticePearl{right:10%;top:8%;width:15px;height:15px}
+.roster .card .newNoticePearl{top:25px;right:6px}
+.eggRoomSpot .newNoticePearl{right:12%;top:10%}
+.newNoticeDetail{max-width:90vw;width:min(90vw,380px);border-radius:18px;border:1px solid #ccb283;padding:14px;background:#f9eed4;color:#594b32;box-shadow:0 10px 32px #23372b88}
+.newNoticeDetail::backdrop{background:#263e3088}
+.newNoticeDetail>.action{width:100%;margin-top:12px}
+.newNoticeDetail .bag-item{width:100%;min-height:70px}
+[data-notice-item]:not(button),[data-notice-task]{cursor:pointer}
+
+/* Every owned portrait card shares the same visual footprint; no dummy controls. */
+.rankedOwnedRoster{grid-auto-rows:1fr;align-items:stretch}
+#drawer[data-panel=codex] .rankedOwnedRoster>.card,#drawer[data-panel=codex] .rankedOwnedRoster>.specialCreatureCard{
+ position:relative;display:flex;flex-direction:column;align-self:stretch!important;justify-content:flex-start;padding:6px 5px 56px!important;min-width:0;box-sizing:border-box;
+}
+.rankedOwnedRoster>.card .portrait,.rankedOwnedRoster>.specialCreatureCard>picture,.rankedOwnedRoster>.specialCreatureCard>img{
+ flex:none;display:block;width:100%;height:auto;aspect-ratio:1;min-height:0;margin:0!important;
+}
+.rankedOwnedRoster>.card .cardBottom{min-height:61px;display:flex;flex-direction:column;justify-content:flex-start;margin:4px 0 0}
+.rankedOwnedRoster>.specialCreatureCard>b{margin-top:4px;min-height:30px}
+.rankedOwnedRoster>.specialCreatureCard>small:not(.petPowerBadge){min-height:27px}
+.rankedOwnedRoster>.card .petPowerBadge,.rankedOwnedRoster>.specialCreatureCard .petPowerBadge{margin:3px 0 0;width:100%;min-height:24px;display:grid;align-content:center}
+#drawer[data-panel=codex] .rankedOwnedRoster .ownedCompact .formToggle{position:absolute!important;left:5px;right:5px;bottom:5px;width:calc(100% - 10px);margin:0!important}
+
+.ignoreNewPets{width:44px;height:44px;min-width:44px;padding:9px;display:inline-grid;place-items:center;border:0;background:none;cursor:pointer;position:relative;flex:none}
+.ignoreNewPets>span{width:24px;height:24px;position:relative;display:block;border-radius:50%;border:1px solid #b8a675;background:radial-gradient(circle at 32% 25%,#fff8dd,#d7c9a6);box-shadow:0 1px 3px #5e4e3666}
+.ignoreNewPets i{position:absolute;inset:5px;border-radius:50%;background:radial-gradient(circle at 25% 20%,#fff3d5,#f76351 37%,#a71f28 89%);border:1px solid #eea36d}
+.ignoreNewPets b{position:absolute;top:10px;left:1px;width:22px;height:3px;border-radius:2px;background:#6d694c;transform:rotate(-45deg);box-shadow:0 1px 1px #fff1cf}
+.ignoreNewPets:focus-visible{outline:2px solid #b99c51;outline-offset:-3px;border-radius:12px}
+
+.ignoreNewPets{margin-left:4px;margin-right:auto}

@@ -94,7 +94,8 @@
   ],
   "notes": "Map-local visual assets, no economy or server changes.",
   "dragonSchedule": {
-    "intervalMs": 300000,
+    "intervalMs": 8000,
+    "continuousDay": true,
     "flightMs": 8000,
     "restDay": {
       "name": "dragon-day-rest.png",

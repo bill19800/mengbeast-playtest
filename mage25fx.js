@@ -73,15 +73,15 @@ function paintActor(c,x,y,b,t,kind,face='down',walking=false,step=0,hit=0){
 }
 function beginWait(u){stopWait();if(!u)return;unlock();fieldWait={key:u.key,start:performance.now()};sound('seed-orbit')}
 function stopWait(){if(fieldWait){fieldWait=null;stopSounds()}}
-function drawActor(c,u,b,ts,state,press=1){let a=u.mageAct;let waiting=state.phase==='deploy'&&fieldWait?.key===u.key,age=waiting?(ts-fieldWait.start)/1000:0;
+function drawActor(c,u,b,ts,state,press=1,idle=null){let a=u.mageAct;let waiting=state.phase==='deploy'&&fieldWait?.key===u.key,age=waiting?(ts-fieldWait.start)/1000:0;
  if(waiting&&age>=6.2){fieldWait=null;waiting=false}
- let kind=state.phase==='run'&&a?a.kind:waiting?'idle':null,t=a?a.age:waiting?Math.max(0,age):state.phase==='run'?state.time:0;
+ let kind=state.phase==='run'&&a?a.kind:idle?.active&&!idle.reduced?'idle':waiting?'idle':null,t=a?a.age:idle?.active&&!idle.reduced?idle.cycle:waiting?Math.max(0,age):state.phase==='run'?state.time:0;
  let face=waiting?(u.team===0?'right':'left'):a?a.face:u.face;let hit=u.anim?.name==='hit'?Math.sin(Math.PI*(1-u.anim.left/u.anim.total)):0;
  if(state.phase==='done'){kind=null;t=0;hit=state.winner===u.team?-.15:.8}
- if(!tiles.length)return false;c.save();if(press!==1){c.translate(u.x,u.y);c.scale(1.08,press);c.translate(-u.x,-u.y)}
+ if(!tiles.length)return false;c.save();if(u.form==="crystal-resonance"&&idle?.active&&!idle.reduced){c.translate(u.x,u.y-idle.dy);c.rotate(idle.angle);c.translate(-u.x,-u.y)}if(press!==1){c.translate(u.x,u.y);c.scale(1.08,press);c.translate(-u.x,-u.y)}
  let ok=u.form==='crystal-resonance'&&paintForm(c,u.x,u.y,b,face==='left'?'left':'right',kind,t,a?.impact||1)||paintActor(c,u.x,u.y,b,t,kind,face,u.moving&&!a,u.walkDistance||0,hit);c.restore();return ok
 }
-function card(c,sz,t,animate){c.clearRect(0,0,sz,sz);c.fillStyle='#faf2e6';c.fillRect(0,0,sz,sz);c.fillStyle='#75442e';c.font='bold '+Math.round(sz*.075)+'px system-ui';c.fillText('25',sz*.065,sz*.12);paintActor(c,sz*.5,sz*.92,sz*.70,t,animate?'idle':null,'down')}
+function card(c,sz,t,animate){c.clearRect(0,0,sz,sz);c.fillStyle='#faf2e6';c.fillRect(0,0,sz,sz);c.fillStyle='#75442e';c.font=window.GameTypography?.font(Math.round(sz*.075),760)||('bold '+Math.round(sz*.075)+'px system-ui');c.fillText('25',sz*.065,sz*.12);paintActor(c,sz*.5,sz*.92,sz*.70,t,animate?'idle':null,'down')}
 function stopPreview(){let p=active;active=null;if(!p)return;cancelAnimationFrame(p.raf);if(p.child)p.child.remove();if(p.img)p.target.src=p.src;else p.target.style.cssText=p.style;p.target.removeAttribute('data-playing');p.target.closest('.card,.hero,.profileLarge')?.removeAttribute('data-playing');if(p.withSound)stopSounds()}
 function playPreview(target,kind='card',withSound=true){stopPreview();if(!target)return;unlock();let p={target,img:target.tagName==='IMG',src:target.getAttribute('src'),style:target.style.cssText,withSound};active=p;
  core.then(ok=>{if(!ok||p!==active||!target.isConnected)return;let cv=document.createElement('canvas'),sz=kind==='card'?512:300;cv.width=cv.height=sz;cv.style.cssText='width:100%;height:100%;display:block;object-fit:contain;pointer-events:none;border-radius:inherit';let c=cv.getContext('2d');if(!p.img){target.style.backgroundImage='none';target.append(cv);p.child=cv}target.dataset.playing='true';target.closest('.card,.hero,.profileLarge')?.setAttribute('data-playing','true');if(withSound)sound('seed-orbit');let start=performance.now(),last=-1;
@@ -125,7 +125,7 @@ function crystalRibbon(points,base,tip,opacity=1,anchor=[344,555]){
  ctx.restore();
 }
 function crystalCoil(c,u,b,jump,state,back=false){
- const v=u.mageRoot;if(!v?.wood||!state?.units.some(a=>a.key===v.source&&a.form==='crystal-resonance'))return false;
+ const v=u.mageRoot;if(!v?.wood||!state?.units.some(a=>a.key===v.source&&a.breakthrough==='crystal-resonance'))return false;
  const gr=ease((v.total-v.left)/.65),alpha=clamp(v.left/.35)*.68;if(gr<=0)return true;
  const side=u.id%2?1:-1;ctx=c;c.save();c.globalAlpha=alpha;c.translate(u.x,u.y-jump);c.scale(side*b/105,b/105);
  // Branches are one irregular climbing helix: front segments are painted after the animal,
@@ -147,7 +147,7 @@ function crystalTree(c,state,u,a){
  const visible=fade*(.14+.50*growth);
  const grow=ease((t-1.62)/Math.max(.2,a.impact-1.62));
  if(grow>0){
-  const targets=(a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0&&(v.mageRoot?.source===u.key||!a.hit)):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=240)).sort((a,b)=>a.x-b.x);
+  const targets=(a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0&&(v.mageRoot?.source===u.key||!a.hit)):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=(g.Battle?.treeRadiusFor(u)??(u.breakthrough==="crystal-resonance"?270:240)))).sort((a,b)=>a.x-b.x);
   const unused=crystalTips.slice();
   for(const [i,v] of targets.entries()){
    const anchor=unused.reduce((a,b)=>!a||Math.abs(ox+b[0]*w/640-v.x)<Math.abs(ox+a[0]*w/640-v.x)?b:a,null)||crystalTips[i%crystalTips.length];
@@ -165,12 +165,12 @@ function crystalTree(c,state,u,a){
  c.save();c.globalAlpha=visible;c.drawImage(im,ox,oy,w,h);c.restore();return true;
 }
 
-function under(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a||a.kind!=='tree'||a.age<1.12||!images['ancient-tree'])continue;if(u.form==='crystal-resonance'&&crystalTree(c,state,u,a))continue;let t=a.age,center=sky(a),growth=ease((t-1.12)/.88),fade=t>4.5?1-ease((t-4.5)/.65):1,baseY=center.y-12*Math.sin(t*1.4),x=center.x,w=665*(.18+.82*growth),im=u.form==='crystal-resonance'&&formImages['spectral-tree']||images['ancient-tree'],h=w*im.height/im.width;
- let spread=ease((t-1.6)/.5);if(spread>0){let vs=a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=240);
+function under(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a||a.kind!=='tree'||a.age<1.12||!images['ancient-tree'])continue;if(u.breakthrough==='crystal-resonance'&&crystalTree(c,state,u,a))continue;let t=a.age,center=sky(a),growth=ease((t-1.12)/.88),fade=t>4.5?1-ease((t-4.5)/.65):1,baseY=center.y-12*Math.sin(t*1.4),x=center.x,w=665*(.18+.82*growth),im=u.breakthrough==='crystal-resonance'&&formImages['spectral-tree']||images['ancient-tree'],h=w*im.height/im.width;
+ let spread=ease((t-1.6)/.5);if(spread>0){let vs=a.victims?state.units.filter(v=>a.victims.includes(v.key)&&v.hp>0):state.units.filter(v=>v.team!==u.team&&v.hp>0&&Math.hypot(v.x-a.tx,v.y-a.ty)<=(g.Battle?.treeRadiusFor(u)??(u.breakthrough==="crystal-resonance"?270:240)));
  vs.forEach((v,i)=>{let sx=x+(i-(vs.length-1)/2)*45,sy=baseY-56,points=[];for(let n=0;n<=40;n++){let q=n/40*spread;points.push({x:mix(sx,v.x,q)+Math.sin(q*Math.PI*2.2+i*.65)*36*Math.sin(q*Math.PI),y:mix(sy,v.y-5,q)})}c.save();c.globalAlpha=fade*.64;organicRoot(points,20,7,true);c.restore()})}
  c.save();c.globalAlpha=fade*(.14+.50*growth);c.filter='saturate(.83) brightness(1.14)';c.drawImage(im,x-w/2,baseY-h,w,h);c.restore()
  }}
-function wrap(c,u,b,jump=0,state=null){let v=u.mageRoot;if(!v)return false;ctx=c;const crystal=!!(v.wood&&state?.units.some(a=>a.key===v.source&&a.form==='crystal-resonance'));let gr=ease((v.total-v.left)/.52),alpha=clamp(v.left/.35)*(v.wood?.64:1);if(gr<=0)return true;let side=u.id%2?1:-1;
+function wrap(c,u,b,jump=0,state=null){let v=u.mageRoot;if(!v)return false;ctx=c;const crystal=!!(v.wood&&state?.units.some(a=>a.key===v.source&&a.breakthrough==='crystal-resonance'));let gr=ease((v.total-v.left)/.52),alpha=clamp(v.left/.35)*(v.wood?.64:1);if(gr<=0)return true;let side=u.id%2?1:-1;
  c.save();c.globalAlpha=alpha;c.translate(u.x,u.y-jump);c.scale(side*b/105,b/105);
  const first=[[[0,8],[-15,13],[-67,12],[-60,-8]],[[-60,-8],[-52,-26],[7,-15],[42,-22]],[[42,-22],[56,-28],[41,-42],[25,-44]]],second=[[[3,8],[40,12],[65,2],[53,-15]],[[53,-15],[39,-35],[-34,-24],[-42,-40]],[[-42,-40],[-53,-51],[-25,-62],[-14,-53]]];
  if(crystal){c.restore();return crystalCoil(c,u,b,jump,state,false)}else{organicRoot(curvePoints([[[0,8],[-9,20],[-41,23],[-70,17]]],gr),v.wood?15:9,2,v.wood);organicRoot(curvePoints(first,gr),v.wood?16:11,2.5,v.wood);organicRoot(curvePoints(second,clamp((gr-.13)/.87)),v.wood?14:9,2,v.wood);}c.restore();return true
@@ -179,7 +179,7 @@ function arc(a,b,p,h=85){return{x:mix(a.x,b.x,p),y:mix(a.y,b.y,p)-Math.sin(p*Mat
 function above(c,state){ctx=c;for(const u of state.units){const a=u.mageAct;if(u.id!==25||!a)continue;let t=a.age,sign=a.face==='left'?-1:1,target=state.units.find(v=>v.key===a.target&&v.hp>0),dest={x:target?.x??a.tx,y:(target?.y??a.ty)-45};
  if(a.kind==='basic'&&t>=.42&&t<.95){let p=clamp((t-.42)/.53),q=arc({x:u.x+sign*35,y:u.y-102},dest,p,42);seed(q.x,q.y,9,p*9,1,false)}
  if(a.kind==='burst'&&t>=.66&&t<1.30){let p=clamp((t-.66)/.64),q=arc({x:u.x+sign*44,y:u.y-54},dest,p,50);seed(q.x,q.y,mix(10,15,p),p*8,1,false)}
- if(!u.form&&a.kind==='tree'&&t>=.48&&t<1.40){let z=sky(a);z.y-=80;let p=ease((t-.48)/.64);for(let i=0;i<3;i++){let st=orbit(u.x,u.y,110,.48,i,true),th=i*TAU/3+t*6,rr=75*(1-p),x=mix(st.x,z.x,p)+Math.cos(th)*rr*.18,y=mix(st.y,z.y,p)-Math.sin(p*Math.PI)*95+Math.sin(th)*rr*.17;seed(x,y,mix(9,6,p),th,1,false)}if(t>1.0)seed(z.x,z.y,18*ease((t-1)/.22),0,1,false)}
+ if(!u.breakthrough&&a.kind==='tree'&&t>=.48&&t<1.40){let z=sky(a);z.y-=80;let p=ease((t-.48)/.64);for(let i=0;i<3;i++){let st=orbit(u.x,u.y,110,.48,i,true),th=i*TAU/3+t*6,rr=75*(1-p),x=mix(st.x,z.x,p)+Math.cos(th)*rr*.18,y=mix(st.y,z.y,p)-Math.sin(p*Math.PI)*95+Math.sin(th)*rr*.17;seed(x,y,mix(9,6,p),th,1,false)}if(t>1.0)seed(z.x,z.y,18*ease((t-1)/.22),0,1,false)}
  }
  for(const e of state.mageEffects||[]){if(e.kind!=='burst')continue;let t=clamp(e.age/e.total),r=25+135*ease(t);c.save();c.globalAlpha=(1-t)*.7;c.strokeStyle='#dfbb58';c.lineWidth=5*(1-t)+1;c.beginPath();c.ellipse(e.x,e.y,r,r*.47,0,0,TAU);c.stroke();for(let i=0;i<10;i++){let th=i*TAU/10,rr=35+126*t;seed(e.x+Math.cos(th)*rr,e.y-35+Math.sin(th)*rr*.5,6*(1-t)+2,th+t*4,1-t,false)}c.restore()}
 }

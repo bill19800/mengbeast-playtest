@@ -49,7 +49,7 @@ const fragmentPolys=[
 ];
 function ray(x,y,a,len,width,alpha){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.globalAlpha=alpha;const g=ctx.createLinearGradient(0,0,len,0);g.addColorStop(0,'#fffdf2');g.addColorStop(.12,'#fff5a9');g.addColorStop(.35,'#ffd444bb');g.addColorStop(1,'#d48a0700');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-5,-3);ctx.lineTo(len,-width);ctx.lineTo(len,width);ctx.closePath();ctx.fill();ctx.restore()}
 function crackLines(p){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(let i=0;i<cracks.length;i++){let progress=clamp(p*1.7-i*.1),line=cracks[i],n=progress*(line.length-1),k=Math.floor(n);if(progress<=0)continue;let cp=new Path2D();cp.moveTo(...line[0]);for(let j=1;j<=k;j++)cp.lineTo(...line[j]);if(k<line.length-1){let a=line[k],b=line[k+1],f=n-k;cp.lineTo(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f)}ctx.shadowBlur=22;ctx.shadowColor='#ffb400';ctx.strokeStyle='#7c3b06';ctx.lineWidth=7;ctx.stroke(cp);ctx.strokeStyle='#ffd432';ctx.lineWidth=5;ctx.stroke(cp);ctx.shadowBlur=12;ctx.strokeStyle='#fffdeb';ctx.lineWidth=2;ctx.stroke(cp)}ctx.restore()}
-function title(text,y,size,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.font='bold '+size+'px serif';ctx.lineWidth=3;ctx.strokeStyle='#6a360e';ctx.shadowColor='#ec9e13';ctx.shadowBlur=15;ctx.strokeText(text,W/2,y);let g=ctx.createLinearGradient(0,y-size,0,y+4);g.addColorStop(0,'#fffad6');g.addColorStop(.38,'#ffec93');g.addColorStop(.65,'#e4a622');g.addColorStop(1,'#fff2a4');ctx.fillStyle=g;ctx.fillText(text,W/2,y);ctx.restore()}
+function title(text,y,size,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.font=window.GameTypography?.font(size,780)||('bold '+size+'px serif');ctx.lineWidth=3;ctx.strokeStyle='#6a360e';ctx.shadowColor='#ec9e13';ctx.shadowBlur=15;ctx.strokeText(text,W/2,y);let g=ctx.createLinearGradient(0,y-size,0,y+4);g.addColorStop(0,'#fffad6');g.addColorStop(.38,'#ffec93');g.addColorStop(.65,'#e4a622');g.addColorStop(1,'#fff2a4');ctx.fillStyle=g;ctx.fillText(text,W/2,y);ctx.restore()}
 
 function render(t){let burst=2.92,delta=t-burst,pre=ease((t-1.12)/1.7),shine=t<burst?pre:.95*Math.exp(-Math.max(0,delta)*.68),cy=620-25*ease(t/.8);ctx.clearRect(0,0,W,H);
 let dark=ctx.createRadialGradient(360,600,20,360,600,790);dark.addColorStop(0,'#344126');dark.addColorStop(.36,'#1e3028');dark.addColorStop(.7,'#112020');dark.addColorStop(1,'#080c12');ctx.fillStyle=dark;ctx.fillRect(0,0,W,H);
@@ -72,4 +72,19 @@ if(shock){ctx.fillStyle=radial(360,cy,650,[[0,'rgba(255,255,239,'+Math.min(.97,s
 if(t<burst){for(let i=0;i<14;i++){let a=rand(i+19)*TAU+t*.29,r=180+rand(i+333)*80,x=360+Math.cos(a)*r,y=cy+Math.sin(a)*r;star(x,y,4+rand(i+62)*7,(.15+pre*.8)*Math.sin(t*2+i)**2)}}
 }
 const useSfx=labels.actual===true;if(useSfx)unlockSfx();let crackHandled=false,revealHandled=false,playingCue=null;let start=performance.now(),last=-1;function tick(now){if(!valid()||ended){if(playingCue)stopSfx(playingCue);return}const t=Math.min(6.8,(now-start)/1000);if(useSfx){if(!crackHandled&&t>=CRACK_AT){crackHandled=true;if(t<CRACK_AT+.3)playingCue=cueSfx('crack',t)}if(!revealHandled&&t>=REVEAL_AT){revealHandled=true;if(t<REVEAL_AT+.3)playingCue=cueSfx('crystal',t)}}let f=Math.floor(t*30);if(f!==last){last=f;render(t)}if(t>=6.8){ended=true;done();return}requestAnimationFrame(tick)}requestAnimationFrame(tick);}
-g.LegendEggFX={play,sfxSnapshot};})(window);
+let batchSerial=0;
+function playBatch(valid){
+ if(!valid()||isMuted()||document.hidden||g.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ const token=++batchSerial;unlockSfx();let playing=null,phase=0,start=performance.now();
+ function tick(now){
+  if(token!==batchSerial||!valid()||isMuted()||document.hidden){if(playing)stopSfx(playing);return}
+  let elapsed=(now-start)/1000;
+  if(phase===0&&elapsed>=.08&&audioBuffers.crack&&audioContext?.state==='running'){playing=cueSfx('crack',elapsed);phase=1;start=now;elapsed=0}
+  if(phase===1&&elapsed>=Math.max(.43,audioBuffers.crack?.duration||0)){playing=cueSfx('crystal',elapsed);phase=2;start=now;elapsed=0}
+  if(phase===2&&elapsed>=Math.max(.78,audioBuffers.crystal?.duration||0))return;
+  if(phase===0&&elapsed>1.1)return;
+  requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick);
+}
+g.LegendEggFX={play,playBatch,sfxSnapshot};})(window);

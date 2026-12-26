@@ -1,6 +1,6 @@
 (function(g){'use strict';
 const VERSION=2, ALL=Array.from({length:80},(_,i)=>i+25), GEMS=[{id:'ruby',price:30},{id:'jade',price:30},{id:'pearl',price:30},{id:'amber',price:50},{id:'amethyst',price:50}];
-const isOrdinary=id=>Number.isInteger(id)&&id>=55&&id<=79,isElite=id=>Number.isInteger(id)&&id>=80&&id<=104,isTrainable=id=>isOrdinary(id)||isElite(id),isNative=id=>Number.isInteger(id)&&id>=25&&id<=54,tribeIndex=id=>isElite(id)?Math.floor((id-80)/5):isOrdinary(id)?Math.floor((id-55)/5):isNative(id)?Math.floor((id-25)/6):-1,combatReady=id=>id>=25&&id<=30||isTrainable(id),qualityMin=id=>isElite(id)?2:0,qualityMax=id=>isOrdinary(id)?2:3,canAscendBeyondLegend=id=>isNative(id);
+const isOrdinary=id=>Number.isInteger(id)&&id>=55&&id<=79,isElite=id=>Number.isInteger(id)&&id>=80&&id<=104,isTrainable=id=>isOrdinary(id)||isElite(id),isNative=id=>Number.isInteger(id)&&id>=25&&id<=54,tribeIndex=id=>isElite(id)?Math.floor((id-80)/5):isOrdinary(id)?Math.floor((id-55)/5):isNative(id)?Math.floor((id-25)/6):-1,combatReady=id=>id>=25&&id<=30||id===32||isTrainable(id),qualityMin=id=>isElite(id)?2:0,qualityMax=id=>isOrdinary(id)?2:3,canAscendBeyondLegend=id=>isNative(id);
 
 /* Five tribe-specific families; stable IDs are grade-tribe-role. No battle stats yet. */
 const WEAPON_TRIBES=Object.freeze(['forest','water','fire','sky','fantasy']);
@@ -132,18 +132,21 @@ function settleIdleEggDrops(d,periods,rng=Math.random){
  d.idleEggTicks=ticks;
 }
 
-const FORMS=Object.freeze({25:Object.freeze({id:"crystal-resonance",hp:1.05,matk:1.08,regen:1.08,treeRoot:3.4})});
-function activeForm(d,id){return d.owned?.includes(id)&&d.forms?.[id]===FORMS[id]?.id?FORMS[id]:null}
-function setForm(d,id,on){if(!d.owned?.includes(id)||!FORMS[id])return false;d.forms ||= {};if(on)d.forms[id]=FORMS[id].id;else delete d.forms[id];return true}
+const FORMS=Object.freeze({25:Object.freeze({id:"crystal-resonance",hp:1.05,matk:1.08,regen:1.08,treeRoot:3.4,treeRadius:270})});
+function activeForm(d,id){const f=FORMS[id];return f&&d.owned?.includes(id)&&(d.forms?.[id]===f.id||d.formBreakthroughs?.[id]===f.id)?f:null}
+function setForm(d,id,on){if(!d.owned?.includes(id)||!FORMS[id]||on!==true)return false;d.forms ||= {};d.formBreakthroughs ||= {};d.forms[id]=FORMS[id].id;return true}
+function activeBreakthrough(d,id){return d.owned?.includes(id)&&d.formBreakthroughs?.[id]===FORMS[id]?.id?FORMS[id]:null}
+function canBreakthrough(d,id){return !!(FORMS[id]&&d.owned?.includes(id)&&qualityIndex(d,id)===3&&activeForm(d,id)&&!activeBreakthrough(d,id))}
+function breakthroughForm(d,id){if(!canBreakthrough(d,id))return false;d.formBreakthroughs ||= {};d.formBreakthroughs[id]=FORMS[id].id;return true}
 function formStats(b,f){return f?{...b,hp:Math.round(b.hp*f.hp),matk:b.matk*f.matk,regen:b.regen*f.regen}:b}
-function fresh(){return {v:VERSION,trialGift20261225:false,birth:null,coins:120,exchangePoints:0,specialPoints:0,xp:0,wins:0,owned:ALL.slice(0,6),appearance:25,qualities:{},builds:{},forms:{},stageCleared:0,journeyClearedTotal:0,daily:{day:dayKey(),wins:0,search:0,hatch:0,idle:0,claimed:[]},questClaims:[],eggs:{normal:0,rare:0,legendary:0},sacredActivity:{days:[],claimed:false},sacredEggs:0,specialOwned:[],incubation:{},gems:{},weaponInventory:{},spiritInventory:{},materialInventory:{},questInventory:{},idleEggTicks:0,idleDropTicks:0,idleDropMisses:0,idleSince:0,idleHarvest:null,searches:0,rareFound:0}}
-function normalize(x){if(!x||x.v!==VERSION)return fresh();const d=fresh();d.trialGift20261225=x.trialGift20261225===true;for(const k of ['coins','exchangePoints','specialPoints','xp','wins','searches','rareFound','idleSince'])if(Number.isFinite(x[k])&&x[k]>=0)d[k]=Math.floor(x[k]);if(Array.isArray(x.owned))d.owned=[...new Set(x.owned.filter(n=>ALL.includes(n)))];for(const id of d.owned){const v=x.qualities?.[id];if(isElite(id))d.qualities[id]=v==='legendary'?'legendary':'elite';else if(['common','fine','elite','legendary'].includes(v))d.qualities[id]=isOrdinary(id)&&v==='legendary'?'elite':v}for(const id of d.owned){const b=x.builds?.[id];if(b&&typeof b==='object'){const xp=Math.max(0,Math.min(4900,Math.floor(Number(b.xp)||0))),q=qualityIndex(d,id),level=Math.min(50,1+Math.floor(xp/100)),a=validAlloc(b.alloc,20+q*2+2*(level-1));d.builds[id]={xp,alloc:a}}}d.sacredActivity=normalizeSacredActivity(x.sacredActivity);d.specialOwned=Array.isArray(x.specialOwned)?[...new Set(x.specialOwned.filter(id=>!!specialSpecies(id)))].slice(0,1):[];d.sacredEggs=x.sacredEggs===1&&!d.specialOwned.length?1:0;if(d.sacredEggs||d.specialOwned.length)d.sacredActivity.claimed=true;d.appearance=appearanceOwned(d).includes(x.appearance)?x.appearance:(d.owned[0]||null);d.journeyClearedTotal=journeyTotal(x);d.stageCleared=d.journeyClearedTotal%20;for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.eggs?.[k])&&x.eggs[k]>=0)d.eggs[k]=Math.floor(x.eggs[k]);for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.incubation?.[k])&&x.incubation[k]>0)d.incubation[k]=Math.floor(x.incubation[k]);for(const gem of GEMS)if(Number.isFinite(x.gems?.[gem.id])&&x.gems[gem.id]>=0)d.gems[gem.id]=Math.floor(x.gems[gem.id]);if(x.daily?.day===dayKey()){for(const k of ['wins','search','hatch','idle'])if(Number.isFinite(x.daily[k])&&x.daily[k]>=0)d.daily[k]=Math.floor(x.daily[k]);if(Array.isArray(x.daily.claimed))d.daily.claimed=[...new Set(x.daily.claimed.filter(k=>QUESTS.some(q=>q.daily&&q.id===k)))]}
+function fresh(){return {v:VERSION,formQuestRevision:0,formQuests:{},formUnlocks:{},petVersion:1,petIndividuals:{},appearanceInstance:"p-25",trialGift20261225:false,birth:null,coins:120,exchangePoints:0,specialPoints:0,xp:0,wins:0,owned:ALL.slice(0,6),appearance:25,qualities:{},builds:{},forms:{},formBreakthroughs:{},stageCleared:0,journeyClearedTotal:0,daily:{day:dayKey(),wins:0,search:0,hatch:0,idle:0,claimed:[]},questClaims:[],eggs:{normal:0,rare:0,legendary:0},sacredActivity:{days:[],claimed:false},sacredEggs:0,specialOwned:[],incubation:{},gems:{},weaponInventory:{},spiritInventory:{},materialInventory:{},questInventory:{},idleEggTicks:0,idleDropTicks:0,idleDropMisses:0,idleSince:0,idlePet:null,idleRevision:0,idleHarvest:null,searches:0,rareFound:0}}
+function normalize(x){if(!x||x.v!==VERSION)return fresh();const d=fresh();d.trialGift20261225=x.trialGift20261225===true;for(const k of ['coins','exchangePoints','specialPoints','xp','wins','searches','rareFound','idleSince'])if(Number.isFinite(x[k])&&x[k]>=0)d[k]=Math.floor(x[k]);if(Array.isArray(x.owned))d.owned=[...new Set(x.owned.filter(n=>ALL.includes(n)))];for(const id of d.owned){const v=x.qualities?.[id];if(isElite(id))d.qualities[id]=v==='legendary'?'legendary':'elite';else if(['common','fine','elite','legendary'].includes(v))d.qualities[id]=isOrdinary(id)&&v==='legendary'?'elite':v}d.sacredActivity=normalizeSacredActivity(x.sacredActivity);d.specialOwned=Array.isArray(x.specialOwned)?[...new Set(x.specialOwned.filter(id=>!!specialSpecies(id)))].slice(0,1):[];normalizeCreatureBuilds(d,x.builds);d.sacredEggs=x.sacredEggs===1&&!d.specialOwned.length?1:0;if(d.sacredEggs||d.specialOwned.length)d.sacredActivity.claimed=true;d.appearance=appearanceOwned(d).includes(x.appearance)?x.appearance:(d.owned[0]||null);d.journeyClearedTotal=journeyTotal(x);d.stageCleared=d.journeyClearedTotal%20;for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.eggs?.[k])&&x.eggs[k]>=0)d.eggs[k]=Math.floor(x.eggs[k]);for(const k of ['normal','rare','legendary'])if(Number.isFinite(x.incubation?.[k])&&x.incubation[k]>0)d.incubation[k]=Math.floor(x.incubation[k]);for(const gem of GEMS)if(Number.isFinite(x.gems?.[gem.id])&&x.gems[gem.id]>=0)d.gems[gem.id]=Math.floor(x.gems[gem.id]);if(x.daily?.day===dayKey()){for(const k of ['wins','search','hatch','idle'])if(Number.isFinite(x.daily[k])&&x.daily[k]>=0)d.daily[k]=Math.floor(x.daily[k]);if(Array.isArray(x.daily.claimed))d.daily.claimed=[...new Set(x.daily.claimed.filter(k=>QUESTS.some(q=>q.daily&&q.id===k)))]}
  if(x.birth&&x.birth.status==='pending')d.birth={status:'pending',mode:x.birth.mode==='welcome'?'welcome':'new'};
  else if(x.birth&&['revealed','complete'].includes(x.birth.status)&&Number.isInteger(x.birth.tribe)&&x.birth.tribe>=0&&x.birth.tribe<5){
   const b=x.birth,base=25+6*b.tribe,team=[b.legend,...(Array.isArray(b.companions)?b.companions:[])],mode=b.mode==='welcome'?'welcome':'new',size=mode==='welcome'?1:5;
   if(team.length===size&&new Set(team).size===size&&team.every(id=>Number.isInteger(id)&&id>=base&&id<base+6&&d.owned.includes(id))&&d.qualities[b.legend]==='legendary')d.birth={status:b.status,mode,tribe:b.tribe,legend:b.legend,companions:team.slice(1),extraEgg:b.extraEgg===true&&mode==='welcome'};
  }
- for(const id of d.owned)if(x.forms?.[id]===FORMS[id]?.id&&FORMS[id])setForm(d,id,true);d.idleHarvest=normalizeIdleHarvest(x.idleHarvest,d.idleSince);d.weaponInventory=normalizeWeaponInventory(x.weaponInventory);d.spiritInventory=normalizeBagCounts(x.spiritInventory);d.materialInventory=normalizeBagCounts(x.materialInventory);d.questInventory=normalizeBagCounts(x.questInventory);d.idleEggTicks=Math.max(0,Math.min(IDLE_EGG_PERIODS-1,idleInt(x.idleEggTicks)));d.idleDropTicks=Math.max(0,Math.min(IDLE_DROP_PERIODS-1,idleInt(x.idleDropTicks)));d.idleDropMisses=Math.max(0,Math.min(IDLE_DROP_PITY-1,idleInt(x.idleDropMisses)));if(Array.isArray(x.questClaims))d.questClaims=[...new Set(x.questClaims.filter(k=>QUESTS.some(q=>!q.daily&&q.id===k)))];return d}
+ for(const id of d.owned){if(!FORMS[id])continue;if(x.forms?.[id]===FORMS[id].id)setForm(d,id,true);const legacy=!Object.prototype.hasOwnProperty.call(x,"formBreakthroughs");if((legacy?x.forms?.[id]:x.formBreakthroughs?.[id])===FORMS[id].id){d.formBreakthroughs[id]=FORMS[id].id;d.forms[id]=FORMS[id].id;}}d.idleHarvest=normalizeIdleHarvest(x.idleHarvest,d.idleSince);d.idleRevision=idleInt(x.idleRevision);d.weaponInventory=normalizeWeaponInventory(x.weaponInventory);d.spiritInventory=normalizeBagCounts(x.spiritInventory);d.materialInventory=normalizeBagCounts(x.materialInventory);d.questInventory=normalizeBagCounts(x.questInventory);d.idleEggTicks=Math.max(0,Math.min(IDLE_EGG_PERIODS-1,idleInt(x.idleEggTicks)));d.idleDropTicks=Math.max(0,Math.min(IDLE_DROP_PERIODS-1,idleInt(x.idleDropTicks)));d.idleDropMisses=Math.max(0,Math.min(IDLE_DROP_PITY-1,idleInt(x.idleDropMisses)));if(Array.isArray(x.questClaims))d.questClaims=[...new Set(x.questClaims.filter(k=>QUESTS.some(q=>!q.daily&&q.id===k)))];normalizeIndividuals(d,x);normalizeFormProgress(d,x);d.idlePet=normalizeIdlePet(x.idlePet,d);return d}
 // Pending local saves receive exactly one birth or returning-player gift.
 function grantBirth(d,tribe,rng=Math.random){
  if(d.birth?.status!=='pending'||!Number.isInteger(tribe)||tribe<0||tribe>=5)return null;
@@ -160,18 +163,36 @@ function grantBirth(d,tribe,rng=Math.random){
  }
  function take(){return pool.splice(index(pool),1)[0]}
  const legend=take(),companions=Array.from({length:4},()=>take());
- d.owned=[legend,...companions];d.qualities={[legend]:'legendary'};for(const id of companions)d.qualities[id]='common';d.builds={};d.appearance=legend;
+ d.owned=[legend,...companions];d.qualities={[legend]:'legendary'};for(const id of companions)d.qualities[id]='common';d.builds={};d.appearance=legend;d.appearanceInstance=primaryIndividual(legend);
  d.birth={status:'revealed',mode,tribe,legend,companions,extraEgg:false};return d.birth;
 }
 function finishBirth(d){if(d.birth?.status!=='revealed')return false;d.birth.status='complete';return true}
 function applyTrialGift(d){if(d.trialGift20261225)return false;d.exchangePoints+=10000;d.eggs.legendary+=1000;d.trialGift20261225=true;return true}
-function qualityIndex(d,id){return Math.min(qualityMax(id),Math.max(qualityMin(id),['common','fine','elite','legendary'].indexOf(d.qualities?.[id])))}
-function creatureLevel(d,id){return Math.min(50,1+Math.floor((d.builds?.[id]?.xp||0)/100))}
+function qualityIndex(d,id){return specialSpecies(id)?3:Math.min(qualityMax(id),Math.max(qualityMin(id),['common','fine','elite','legendary'].indexOf(d.qualities?.[id])))}
+const QUALITY_LEVEL_LIMITS=Object.freeze([80,90,100,Infinity]);
+const SAFE_PET_XP=Number.MAX_SAFE_INTEGER;
+const cleanPetXP=x=>Number.isFinite(Number(x))?Math.max(0,Math.min(SAFE_PET_XP,Math.floor(Number(x)))):0;
+function qualityLevelCap(q){return QUALITY_LEVEL_LIMITS[Math.max(0,Math.min(3,Math.floor(Number(q)||0)))]}
+function xpForLevel(level){const L=Math.max(1,Math.floor(Number(level)||1));if(L<=100)return (L-1)*100;const k=L-100;return 9900+100*k+5*k*(k+1)}
+function levelFromXP(value){const xp=cleanPetXP(value);if(xp<9900)return 1+Math.floor(xp/100);let k=Math.max(0,Math.floor((Math.sqrt(11025+20*(xp-9900))-105)/10));while(k>0&&xpForLevel(100+k)>xp)k--;while(xpForLevel(101+k)<=xp)k++;return 100+k}
+function levelForQuality(q,level){return Math.max(1,Math.min(qualityLevelCap(q),levelFromXP(SAFE_PET_XP),Math.floor(Number(level)||1)))}
+function levelGrowth(level){const L=Math.max(1,Math.floor(Number(level)||1));return L<=100?L-1:99+60*Math.log1p((L-100)/60)}
+function freePointBudget(q,level){return 20+Math.max(0,Math.min(3,Math.floor(Number(q)||0)))*2+Math.floor(2*levelGrowth(levelForQuality(q,level))+1e-8)}
+function effectiveTier(d,id){if(specialSpecies(id))return 'sacred';const q=qualityIndex(d,id);return q===3&&activeBreakthrough(d,id)?'sacred-transcendence':['common','fine','elite','legendary'][q]}
+function isSacredTranscended(d,id){return effectiveTier(d,id)==='sacred-transcendence'}
+function creatureLevelCap(d,id){const tier=effectiveTier(d,id);return tier==='sacred'||tier==='sacred-transcendence'?Infinity:qualityLevelCap(qualityIndex(d,id))}
+function creatureXP(d,id,value=d.builds?.[id]?.xp){const cap=creatureLevelCap(d,id);return Math.min(cleanPetXP(value),Number.isFinite(cap)?xpForLevel(cap):SAFE_PET_XP)}
+function creatureLevel(d,id){return Math.min(creatureLevelCap(d,id),levelFromXP(creatureXP(d,id)))}
+function levelStage(level){return Math.max(1,Math.ceil(level/20))}
+function creatureProgress(d,id){const level=creatureLevel(d,id),cap=creatureLevelCap(d,id),xp=creatureXP(d,id),capped=Number.isFinite(cap)&&level>=cap;return {level,cap,xp,capped,effectiveTier:effectiveTier(d,id),transcended:isSacredTranscended(d,id),stage:levelStage(level),xpIntoLevel:capped?0:xp-xpForLevel(level),xpNeeded:capped?0:xpForLevel(level+1)-xpForLevel(level)}}
 function validAlloc(a,budget){let left=budget;return Array.from({length:6},(_,i)=>{const n=Math.max(0,Math.min(left,Math.floor(Number(a?.[i])||0)));left-=n;return n})}
-function creatureBuild(d,id){const q=qualityIndex(d,id),level=creatureLevel(d,id);return {form:activeForm(d,id)?.id||null,quality:q,level,alloc:validAlloc(d.builds?.[id]?.alloc,20+q*2+2*(level-1)),xp:d.builds?.[id]?.xp||0}}
-function assignPoints(d,id,a){if(!d.owned.includes(id)||!combatReady(id))return false;const b=creatureBuild(d,id);if(!Array.isArray(a)||a.length!==6||a.some(v=>!Number.isInteger(v)||v<0)||a.reduce((n,v)=>n+v,0)>20+b.quality*2+2*(b.level-1))return false;d.builds[id]={xp:b.xp,alloc:a.slice()};return true}
-function grantBattleXP(d,ids,points){for(const id of new Set(ids)){if(!d.owned.includes(id)||!combatReady(id))continue;const b=creatureBuild(d,id);d.builds[id]={xp:Math.min(4900,b.xp+points),alloc:b.alloc}}}
-function setAppearance(d,id){if(!appearanceOwned(d).includes(id))return false;d.appearance=id;return true}
+function normalizeCreatureBuilds(d,builds){for(const id of appearanceOwned(d)){const b=builds?.[id];if(!b||typeof b!=='object')continue;const xp=creatureXP(d,id,b.xp),q=qualityIndex(d,id),level=Math.min(creatureLevelCap(d,id),levelFromXP(xp)),a=validAlloc(b.alloc,specialSpecies(id)?0:freePointBudget(q,level));d.builds[id]={xp,alloc:a}}}
+function creatureBuild(d,id){const q=qualityIndex(d,id),p=creatureProgress(d,id);return {visualForm:activePureForm(d,id,d._pureViewKeys?.[id]||primaryIndividual(id))?.id||null,form:activeForm(d,id)?.id||null,breakthrough:activeBreakthrough(d,id)?.id||null,quality:q,...p,alloc:validAlloc(d.builds?.[id]?.alloc,specialSpecies(id)?0:freePointBudget(q,p.level))}}
+function assignPoints(d,id,a){if(!d.owned.includes(id)||!combatReady(id))return false;const b=creatureBuild(d,id);if(!Array.isArray(a)||a.length!==6||a.some(v=>!Number.isInteger(v)||v<0)||a.reduce((n,v)=>n+v,0)>freePointBudget(b.quality,b.level))return false;d.builds[id]={xp:b.xp,alloc:a.slice()};return true}
+function grantCreatureXP(d,id,points){if(!appearanceOwned(d).includes(id)||!Number.isFinite(points)||points<=0)return 0;const b=creatureBuild(d,id),xp=creatureXP(d,id,Math.min(SAFE_PET_XP,b.xp+Math.floor(points)));if(xp<=b.xp)return 0;d.builds[id]={xp,alloc:b.alloc};return xp-b.xp}
+function battleXPRecipients(d,ids){const valid=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>d.owned.includes(id)&&combatReady(id)))];if(valid.length&&specialOwned(d,d.appearance))valid.push(d.appearance);return [...new Set(valid)]}
+function grantBattleXP(d,ids,points,instances=null){const recipients=instances?Array.from(new Set([...(ids||[]).filter(id=>d.owned.includes(id)&&combatReady(id)),...Object.keys(instances).map(Number).filter(id=>specialOwned(d,id))])):battleXPRecipients(d,ids);return recipients.flatMap(id=>{if(instances&&Object.hasOwn(instances,id)&&!validIndividual(d,id,instances[id]))return [];const key=instances?.[id]||primaryIndividual(id),xp=editIndividual(d,id,key,v=>grantCreatureXP(v,id,points))||0;return xp?[instances?{id,instance:key,xp}:{id,xp}]:[]})}
+function setAppearance(d,id,key=primaryIndividual(id)){if(!validIndividual(d,id,key))return false;d.appearance=id;d.appearanceInstance=key;return true}
 function lv(d){return Math.floor(d.xp/100)+1}
 function dayKey(now=Date.now()){const t=new Date(now);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 function resetDaily(d,now=Date.now()){const today=dayKey(now);if(d.daily?.day!==today){d.daily={day:today,wins:0,search:0,hatch:0,idle:0,claimed:[]};return true}return false}
@@ -187,7 +208,7 @@ const QUESTS=[
  {id:'chapterThree',daily:false,req:[['stage',20],['owned',25],['totalWins',20]],points:100,special:3},
  {id:'collectionMaster',daily:false,req:[['owned',30],['legendary',3]],points:60,special:2}
 ];
-function questValue(d,key){if(key==='stage')return journeyTotal(d);if(key==='owned')return d.owned.length;if(key==='totalWins')return d.wins;if(key==='legendary')return d.owned.filter(id=>d.qualities[id]==='legendary').length;if(key==='dailyDone')return QUESTS.filter(q=>q.daily&&q.id!=='dailyFull'&&q.req.every(([k,t])=>questValue(d,k)>=t)).length;return d.daily[key]||0}
+function questValue(d,key){if(key==='stage')return journeyTotal(d);if(key==='owned')return d.owned.length;if(key==='totalWins')return d.wins;if(key==='legendary')return d.owned.filter(id=>individualKeys(d,id).some(key=>qualityIndex(individualView(d,id,key),id)===3)).length;if(key==='dailyDone')return QUESTS.filter(q=>q.daily&&q.id!=='dailyFull'&&q.req.every(([k,t])=>questValue(d,k)>=t)).length;return d.daily[key]||0}
 function questList(d,now=Date.now()){resetDaily(d,now);return QUESTS.map(q=>{const progress=q.req.map(([key,target])=>({key,target,value:questValue(d,key)})),claimed=(q.daily?d.daily.claimed:d.questClaims).includes(q.id);return {...q,progress,claimed,complete:progress.every(p=>p.value>=p.target)}})}
 function claimQuest(d,id,now=Date.now()){const q=questList(d,now).find(v=>v.id===id);if(!q||!q.complete||q.claimed)return null;(q.daily?d.daily.claimed:d.questClaims).push(id);d.exchangePoints+=q.points||0;d.specialPoints+=q.special||0;return {points:q.points||0,special:q.special||0}}
 function findEgg(d,rng=Math.random){const rare=rng()<.1;d.eggs[rare?'rare':'normal']++;d.searches++;recordDaily(d,'search');if(rare)d.rareFound++;return rare?'rare':'normal'}
@@ -197,10 +218,22 @@ function hatch(d,type,rng=Math.random){
  if(!['normal','rare','legendary'].includes(type)||!Number.isFinite(d.eggs[type])||d.eggs[type]<1)return null;
  d.eggs[type]--;return resolveHatch(d,type,rng);
 }
-function resolveHatch(d,type,rng=Math.random){const quality=eggQuality(type,rng()),pool=ALL.filter(id=>type==='legendary'?isNative(id):quality==='legendary'?!isOrdinary(id):quality==='elite'?true:!isElite(id)),choices=pool.filter(id=>!d.owned.includes(id)),promotions=pool.filter(id=>isElite(id)&&d.owned.includes(id)&&quality==='legendary'&&qualityIndex(d,id)<3),list=promotions.length&&type==='rare'?promotions:choices.length?choices:pool;
+function resolveHatch(d,type,rng=Math.random,minimum=null){const natural=eggQuality(type,rng()),guaranteed=!!minimum&&rarities.indexOf(natural)<rarities.indexOf(minimum),quality=guaranteed?minimum:natural,pool=ALL.filter(id=>type==='legendary'?isNative(id):quality==='legendary'?!isOrdinary(id):quality==='elite'?(type==='normal'?!isElite(id):true):!isElite(id)),choices=pool.filter(id=>!d.owned.includes(id)),promotions=pool.filter(id=>isElite(id)&&d.owned.includes(id)&&quality==='legendary'&&!individualKeys(d,id).some(key=>qualityIndex(individualView(d,id,key),id)===3)),list=promotions.length&&type==='rare'?promotions:choices.length?choices:pool;
  const id=list[Math.min(list.length-1,Math.floor(rng()*list.length))],newly=!d.owned.includes(id),old=rarities[qualityIndex(d,id)],upgrade=rarities.indexOf(quality)>rarities.indexOf(old);
+ if(quality==="legendary"&&!newly){const instance=addIndividual(d,id);if(instance){recordDaily(d,"hatch");return {id,instance,newly:true,newSpecies:false,type,quality,upgrade:false,retained:quality,guaranteed}}}
  if(newly)d.owned.push(id);if(newly||upgrade)d.qualities[id]=quality;recordDaily(d,'hatch');
- return {id,newly,type,quality,upgrade,retained:d.qualities[id]||'common'};
+ return {id,instance:primaryIndividual(id),newly,newSpecies:newly,type,quality,upgrade,retained:d.qualities[id]||'common',guaranteed};
+}
+const SACRED_TEN_CHANCE=.008;
+function canGetSacredBonus(d){return !(d.sacredEggs>0||d.specialOwned?.length||d.sacredActivity?.claimed)}
+function hatchTen(d,type,rng=Math.random){
+ if(!['normal','rare','legendary'].includes(type)||!Number.isFinite(d.eggs[type])||d.eggs[type]<10)return null;
+ // Existing incubation has already deducted its own egg. Ten-open uses only remaining stock.
+ d.eggs[type]-=10;const results=[],minimum=type==='normal'?'elite':type==='rare'?'legendary':null;
+ for(let i=0;i<10;i++){const force=i===9&&minimum&&!results.some(v=>rarities.indexOf(v.quality)>=rarities.indexOf(minimum))?minimum:null;results.push(resolveHatch(d,type,rng,force))}
+ let sacredBonus=false,sacredEligible=null;
+ if(type==='legendary'){sacredEligible=canGetSacredBonus(d);const rolled=rng()<SACRED_TEN_CHANCE;if(rolled&&sacredEligible){d.sacredEggs=1;d.sacredActivity ||= {days:[],claimed:false};d.sacredActivity.claimed=true;sacredBonus=true}}
+ return {type,results,sacredBonus,sacredEligible};
 }
 const INCUBATION_MS={normal:5*60000,rare:30*60000,legendary:120*60000};
 function startIncubation(d,type,now=Date.now()){if(!Object.hasOwn(INCUBATION_MS,type)||d.incubation[type]||d.eggs[type]<1)return false;d.eggs[type]--;d.incubation[type]=now+INCUBATION_MS[type];return true}
@@ -211,28 +244,51 @@ function fight(d){d.xp+=20;d.coins+=12;d.wins++;recordDaily(d,'wins');return {xp
 // Journey progress is cumulative; legacy saves only had stageCleared (0–20).
 function journeyTotal(d){const legacy=Number.isFinite(d?.stageCleared)?Math.max(0,Math.min(20,Math.floor(d.stageCleared))):0;return Number.isSafeInteger(d?.journeyClearedTotal)&&d.journeyClearedTotal>=0?Math.max(legacy,d.journeyClearedTotal):legacy}
 function journeyRound(d){return Math.floor(journeyTotal(d)/20)+1}
-// Fixed seeded Fisher-Yates pools make each draw random-looking but repeatable on reload.
-// Windows of 16/4 shift by 16/4, so adjacent rounds have the maximum number of new IDs.
-// The offset also guarantees a different ID at every same-category stage position.
-function journeyShuffle(start,seed){const a=Array.from({length:25},(_,i)=>i+start);let x=seed>>>0;for(let i=a.length-1;i>0;i--){x^=x<<13;x^=x>>>17;x^=x<<5;const j=(x>>>0)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
-const journeyOrdinaryPool=journeyShuffle(55,0x6a09e667),journeyElitePool=journeyShuffle(80,0xbb67ae85);
-function journeyPortraits(round){const offset=(Math.max(1,Math.floor(Number(round)||1))-1)%25;let a=offset*16,b=offset*4;return Array.from({length:20},(_,i)=>(i+1)%5===0?journeyElitePool[b++%25]:journeyOrdinaryPool[a++%25])}
-
+const JOURNEY_SECTION_WINS=20,JOURNEY_CHAPTER_SECTIONS=10,JOURNEY_CHAPTER_WINS=JOURNEY_SECTION_WINS*JOURNEY_CHAPTER_SECTIONS;
+function journeyRoundLocation(round){const r=Math.max(1,Math.floor(Number(round)||1)),chapter=Math.floor((r-1)/JOURNEY_CHAPTER_SECTIONS)+1,section=(r-1)%JOURNEY_CHAPTER_SECTIONS+1;return {chapter,section,round:r,region:chapter===1?'forest':'water',pending:chapter>2}}
+function journeyLocation(d){const total=journeyTotal(d),r=journeyRoundLocation(journeyRound(d));return {...r,total,stage:total%JOURNEY_SECTION_WINS+1,chapterWins:total%JOURNEY_CHAPTER_WINS,chapterMax:JOURNEY_CHAPTER_WINS,sectionWins:total%JOURNEY_SECTION_WINS,sectionMax:JOURNEY_SECTION_WINS,explored:r.chapter===1?['forest']:['forest','water']}}
+// Realm-specific fixed difficulty, calibrated on the real natural XP curve.
+// A section plan never re-scales enemy stats to the player's current level.
+const forestOrdinaryPool=Object.freeze([55,58,56,57,59]),forestElitePool=Object.freeze([81,84,80,83,82]);
+const waterOrdinaryPool=Object.freeze([62,60,64,61,63]),waterElitePool=Object.freeze([88,85,89,86,87]);
 const journeyKinds=['tank','fighter','heal','mage','support','mage','tank','heal','support','fighter','support','tank','fighter','mage','heal','tank','fighter','heal','support','mage','fighter','heal','tank','support','mage'],journeyEliteKinds=['tank','fighter','heal','mage','support'];
-function journeyKind(id){return isElite(id)?journeyEliteKinds[(id-80)%5]:journeyKinds[id-55]}
-function journeyAverage(d,party){const ids=Array.isArray(party)&&party.length===5?party:d.owned.slice(0,5);return ids.length?ids.reduce((n,id)=>n+creatureLevel(d,id),0)/ids.length:1}
-function journeyReward(d,stage,round,party){const average=journeyAverage(d,party),elite=stage%5===0,segment=Math.floor((stage-1)/5),rise=Math.min(5,Math.max(0,round-1));return {xp:Math.min(elite?65:45,(elite?35+segment*3+Math.floor((average-1)/10)*3:20+segment*2+Math.floor((average-1)/8)*2)+rise),coins:elite?32:12}}
-function journeyEncounter(d,party,stage,round=journeyRound(d)){if(!Number.isInteger(stage)||stage<1||stage>20||!Number.isSafeInteger(round)||round<1)return null;
- const leader=journeyPortraits(round)[stage-1],elite=stage%5===0,roles=['mage','heal','tank','fighter','support'],kind=journeyKind(leader),team=new Map([[kind,leader]]),seed=(Math.imul(round,2654435761)^Math.imul(stage,2246822519))>>>0;
- const choose=(pool,k)=>{let a=pool.filter(id=>journeyKind(id)===k&&![...team.values()].includes(id));return a[(seed+Math.imul(roles.indexOf(k)+1,2654435761)>>>0)%a.length]};
- if(elite&&stage>=15){let extra=['tank','fighter','mage'].filter(k=>k!==kind)[seed%(['tank','fighter','mage'].filter(k=>k!==kind).length)];team.set(extra,choose(journeyElitePool,extra))}
- for(const k of roles)if(!team.has(k))team.set(k,choose(journeyOrdinaryPool,k));
- const average=journeyAverage(d,party),seg=Math.floor((stage-1)/5),rise=Math.min(3,Math.max(0,round-1)),level=Math.max(1,Math.min(50,Math.round(average)+(elite&&stage===20?1:seg===3?0:seg===2?-1:-2)));
- const ease=Math.min(0.11,seg*.026+rise*.013);
- const members=roles.map(k=>{let id=team.get(k),isBoss=id===leader&&elite,rare=isElite(id);return {id,profile:{level,quality:rare?2:0,alloc:[0,0,0,0,0,0],encounter:true,hpScale:.76+ease+(isBoss?.08:rare?.035:0),atkScale:.70+ease+(isBoss?.07:rare?.03:0),healScale:.62+ease,defScale:.84,resourceScale:.86}}});
- return {leader,stage,round,average,level,members,reward:journeyReward(d,stage,round,party)}
+const JOURNEY_ROLES=Object.freeze(['mage','heal','tank','fighter','support']);
+const journeyNativeKinds={25:'mage',26:'fighter',27:'heal',28:'mage',29:'tank',30:'support',31:'heal',32:'mage',33:'tank',34:'mage',35:'support',36:'fighter'};
+function journeyKind(id){return journeyNativeKinds[id]||(isElite(id)?journeyEliteKinds[(id-80)%5]:journeyKinds[id-55])}
+const forestNativeByRole=Object.freeze({mage:[25,28],heal:[27],tank:[29],fighter:[26],support:[30]});
+const waterNativeByRole=Object.freeze({mage:[32,34],heal:[31],tank:[33],fighter:[36],support:[35]});
+const JOURNEY_LEVEL_ENDS=Object.freeze([[1,5,10,16,22,29,37,46,54,63,72],[72,80,87,94,100,105,110,115,120,125,130]]);
+// Each row is: ordinary stages first/second half, gate5/10/15 Legendary counts, final boss Legendary count.
+const JOURNEY_LEGEND_SLOTS=Object.freeze([
+ [[0,0,[0,0,1],1],[0,1,[1,1,1],1],[1,1,[1,1,1],2],[1,1,[2,2,2],2],[1,2,[2,2,2],2],[1,2,[2,2,2],2],[2,2,[2,2,2],2],[2,2,[2,2,2],3],[2,2,[3,3,3],3],[2,2,[3,3,3],3]],
+ [[2,2,[3,3,3],3],[2,2,[3,3,3],3],[2,3,[3,3,3],3],[2,3,[3,3,3],3],[2,3,[3,3,3],3],[3,3,[3,3,3],4],[3,3,[3,3,3],4],[3,4,[4,4,4],4],[3,4,[4,4,4],4],[3,4,[4,4,4],4]]
+]);
+function journeyPlan(round,stage){
+ if(!Number.isSafeInteger(round)||round<1||!Number.isInteger(stage)||stage<1||stage>20)return null;
+ const loc=journeyRoundLocation(round),water=loc.region==='water',chapter=water?1:0,section=loc.pending?10:loc.section;
+ // Unreleased chapters remain the explicitly labelled water practice area, using the final water section cap.
+ const row=JOURNEY_LEGEND_SLOTS[chapter][section-1],legend=stage===20?row[3]:stage%5===0?row[2][stage/5-1]:stage<=10?row[0]:row[1];
+ const eliteBase=stage===20?3:stage%5===0?2:0,elite=Math.min(eliteBase,5-legend),idx=(round*3+stage*2)%5,tiers=Array(5).fill(0);
+ for(let i=0;i<legend;i++)tiers[(idx+i)%5]=3;
+ for(let i=legend;i<legend+elite;i++)tiers[(idx+i)%5]=2;
+ const end=JOURNEY_LEVEL_ENDS[chapter],level=Math.round(end[section-1]+(end[section]-end[section-1])*(stage-1)/19),highest=Math.max(...tiers),first=(idx+Math.floor((stage-1)/5))%5,leaderIndex=stage%5===0?tiers.indexOf(highest):Array.from({length:5},(_,i)=>(first+i)%5).find(i=>tiers[i]===highest);
+ const roster=JOURNEY_ROLES.map((role,i)=>{const q=tiers[i],pool=q===3?(water?waterNativeByRole:forestNativeByRole)[role]:q===2?(water?waterElitePool:forestElitePool).filter(id=>journeyKind(id)===role):(water?waterOrdinaryPool:forestOrdinaryPool).filter(id=>journeyKind(id)===role);
+  const id=pool[pool.length===2?(round+stage)%2===1?0:1:0];return {id,quality:q,role,level:Math.min(level+(stage===20?1:0),qualityLevelCap(q))};
+ });
+ return {...loc,stage,level:level+(stage===20?1:0),legend,elite,leaderIndex,leader:roster[leaderIndex].id,roster};
 }
-function clearJourney(d,stage,round=journeyRound(d),party=null,rng=Math.random){const total=journeyTotal(d);if(!Number.isInteger(stage)||round!==journeyRound(d)||stage!==total%20+1||total>=Number.MAX_SAFE_INTEGER)return null;const r=journeyReward(d,stage,round,party);d.xp+=r.xp;d.coins+=r.coins;d.wins++;recordDaily(d,'wins');d.journeyClearedTotal=total+1;d.stageCleared=d.journeyClearedTotal%20;const elite=stage%5===0,loot=rollEggLoot(d,elite?.22:.12,elite?.08:.02,rng);return {...r,items:loot?[loot]:[],first:true,boss:elite,stage,round,total:d.journeyClearedTotal,nextRound:stage===20}}
+function journeyPortraits(round){return Array.from({length:20},(_,i)=>journeyPlan(round,i+1)?.leader)}
+function journeyAverage(d,party,instances){if(instances)d=partyView(d,instances);const ids=Array.isArray(party)&&party.length===5?party:d.owned.slice(0,5);return ids.length?ids.reduce((n,id)=>n+creatureLevel(d,id),0)/ids.length:1}
+function journeyReward(d,stage,round,party,instances){const average=journeyAverage(d,party,instances),elite=stage%5===0,segment=Math.floor((stage-1)/5),rise=Math.min(5,Math.max(0,round-1));return {xp:Math.min(elite?65:45,(elite?35+segment*3+Math.floor((average-1)/10)*3:20+segment*2+Math.floor((average-1)/8)*2)+rise),coins:elite?32:12}}
+function journeyEncounter(d,party,stage,round=journeyRound(d),instances){
+ if(instances)d=partyView(d,instances);const plan=journeyPlan(round,stage);if(!plan)return null;
+ const average=journeyAverage(d,party),seg=Math.floor((stage-1)/5),rise=Math.min(3,Math.max(0,round-1)),ease=Math.min(.11,seg*.026+rise*.013);
+ const members=plan.roster.map((m,i)=>{const rare=m.quality>=2,isBoss=stage%5===0&&plan.leaderIndex===i;
+  return {id:m.id,profile:{level:m.level,quality:m.quality,alloc:[0,0,0,0,0,0],encounter:true,hpScale:.76+ease+(isBoss?.08:rare?.035:0),atkScale:.70+ease+(isBoss?.07:rare?.03:0),healScale:.62+ease,defScale:.84,resourceScale:.86}};
+ });
+ return {leader:plan.leader,stage,round,region:plan.region,chapter:plan.chapter,section:plan.section,pending:plan.pending,average,level:plan.level,legend:plan.legend,elite:plan.elite,members,reward:journeyReward(d,stage,round,party)};
+}
+function clearJourney(d,stage,round=journeyRound(d),party=null,rng=Math.random,instances){const total=journeyTotal(d);if(!Number.isInteger(stage)||round!==journeyRound(d)||stage!==total%20+1||total>=Number.MAX_SAFE_INTEGER)return null;const r=journeyReward(d,stage,round,party,instances);d.xp+=r.xp;d.coins+=r.coins;d.wins++;recordDaily(d,'wins');d.journeyClearedTotal=total+1;d.stageCleared=d.journeyClearedTotal%20;recordFormQuestWin(d,party,instances,stage,d.journeyClearedTotal);const elite=stage%5===0,loot=rollEggLoot(d,elite?.22:.12,elite?.08:.02,rng);return {...r,items:loot?[loot]:[],first:true,boss:elite,stage,round,total:d.journeyClearedTotal,nextRound:stage===20,sectionComplete:stage===20,chapterComplete:d.journeyClearedTotal%JOURNEY_CHAPTER_WINS===0,nextLocation:journeyLocation(d)}}
 
 
 /* Idle harvest is an accounting snapshot, never a second reward grant. */
@@ -245,10 +301,11 @@ function idleEntry(raw){
  else if(raw.name&&typeof raw.name==='object')for(const l of ['en','zh','ja','ko'])if(typeof raw.name[l]==='string'&&raw.name[l].trim())name[l]=raw.name[l].trim().slice(0,100);
  return {id,count,name};
 }
-function blankIdleHarvest(startedAt){return {startedAt,endedAt:0,xp:0,coins:0,items:[]}}
+function blankIdleHarvest(startedAt){return {startedAt,endedAt:0,xp:0,coins:0,petId:null,petKey:null,petXP:0,petLevelStart:null,petLevel:null,items:[]}}
 function normalizeIdleHarvest(raw,idleSince){
  if(!raw||typeof raw!=='object'||!idleInt(raw.startedAt)||(idleSince?raw.startedAt>idleSince||raw.endedAt:!idleInt(raw.endedAt)||raw.endedAt<raw.startedAt))return idleSince?blankIdleHarvest(idleSince):null;
- const h={startedAt:idleInt(raw.startedAt),endedAt:idleSince?0:idleInt(raw.endedAt),xp:idleInt(raw.xp),coins:idleInt(raw.coins),items:[]};
+  const id=Number.isInteger(raw.petId)&&(ALL.includes(raw.petId)||specialSpecies(raw.petId))?raw.petId:null,key=id&&typeof raw.petKey==='string'&&(raw.petKey===primaryIndividual(id)||raw.petKey.startsWith('i-'+id+'-')&&/^i-\d+-[a-z0-9-]+$/i.test(raw.petKey))?raw.petKey:null;
+ const h={startedAt:idleInt(raw.startedAt),endedAt:idleSince?0:idleInt(raw.endedAt),xp:idleInt(raw.xp),coins:idleInt(raw.coins),petId:key?id:null,petKey:key,petXP:key?idleInt(raw.petXP):0,petLevelStart:key&&idleInt(raw.petLevelStart)?raw.petLevelStart:null,petLevel:key&&idleInt(raw.petLevel)?raw.petLevel:null,items:[]};
  if(Array.isArray(raw.items))for(const item of raw.items){const q=idleEntry(item);if(!q)continue;const old=h.items.find(x=>x.id===q.id);if(old)old.count=Math.min(Number.MAX_SAFE_INTEGER,old.count+q.count);else if(h.items.length<300)h.items.push(q)}
  return h;
 }
@@ -266,22 +323,244 @@ function recordIdleItem(d,item,count=1){
  else{if(h.items.length>=300)return false;h.items.push(q)}
  return true;
 }
+function bumpIdleRevision(d){d.idleRevision=Math.min(Number.MAX_SAFE_INTEGER,idleInt(d.idleRevision)+1)}
+function normalizeIdlePet(raw,d){
+ if(!d.idleSince||!raw||typeof raw!=='object'||!Number.isInteger(raw.id)||!validIndividual(d,raw.id,raw.key))return null;
+ const startedAt=idleInt(raw.startedAt),eligibleFrom=idleInt(raw.eligibleFrom);
+ if(!startedAt||startedAt!==d.idleHarvest?.startedAt||startedAt>d.idleSince||eligibleFrom<startedAt)return null;
+ return {id:raw.id,key:raw.key,startedAt,eligibleFrom};
+}
+function captureIdlePet(d,now){
+ const h=ensureIdleHarvest(d);if(!h)return null;
+ // Once a session had a concrete target, never attribute its earlier XP to a different individual.
+ const id=h.petId||d.appearance,key=h.petKey||appearanceKey(d);
+ if(!validIndividual(d,id,key))return null;
+ const view=individualView(d,id,key),level=creatureLevel(view,id);
+ const locked={id,key,startedAt:h.startedAt,eligibleFrom:Math.max(h.startedAt,Math.floor(now))};
+ d.idlePet=locked;h.petId=id;h.petKey=key;h.petLevelStart=h.petLevelStart||level;h.petLevel=level;h.petXP=idleInt(h.petXP);return locked;
+}
 function startIdle(d,now=Date.now()){
- if(!d.idleSince){d.idleSince=Math.max(1,Math.floor(now));d.idleHarvest=blankIdleHarvest(d.idleSince)}else ensureIdleHarvest(d);
+ if(!d.idleSince){d.idleSince=Math.max(1,Math.floor(now));d.idleHarvest=blankIdleHarvest(d.idleSince);d.idlePet=null;captureIdlePet(d,d.idleSince);bumpIdleRevision(d)}
+ else ensureIdleHarvest(d);
  return d.idleSince;
 }
 function settleIdle(d,now=Date.now(),rng=Math.random){
- if(!d.idleSince||now<=d.idleSince)return {xp:0,coins:0};
- const h=ensureIdleHarvest(d),periods=Math.floor(Math.min(now-d.idleSince,8*3600000)/5000);if(!periods)return {xp:0,coins:0};
+ const empty={xp:0,coins:0,petXP:0};if(!d.idleSince||!Number.isFinite(now)||now<=d.idleSince)return empty;
+ const h=ensureIdleHarvest(d),cursor=d.idleSince,periods=Math.floor(Math.min(now-cursor,8*3600000)/5000),legacy=!d.idlePet;
+ if(!periods){if(legacy&&captureIdlePet(d,now))bumpIdleRevision(d);return empty}
  const xp=periods*2,coins=periods;d.xp+=xp;d.coins+=coins;h.xp+=xp;h.coins+=coins;
  const midnight=new Date(now);midnight.setHours(0,0,0,0);recordDaily(d,'idle',Math.min(periods*5,Math.max(0,Math.floor((now-midnight.getTime())/1000))),now);
- settleIdleWeaponDrops(d,periods,rng);settleIdleEggDrops(d,periods,rng);d.idleSince=now-Math.max(0,(now-d.idleSince)%5000);return {xp,coins};
+ // Exactly the same credited five-second periods and eight-hour cap as the original
+ // idle settlement. A legacy session earns only after its new eligibility timestamp.
+ let petXP=0;const locked=d.idlePet;
+ if(locked&&validIndividual(d,locked.id,locked.key)){
+  const eligible=Math.max(0,Math.min(periods,Math.floor((cursor+periods*5000-Math.max(cursor,locked.eligibleFrom))/5000)));
+  if(eligible){petXP=editIndividual(d,locked.id,locked.key,v=>grantCreatureXP(v,locked.id,eligible))||0;h.petXP=idleInt(h.petXP)+petXP;h.petLevel=creatureLevel(individualView(d,locked.id,locked.key),locked.id)}
+ }
+ settleIdleWeaponDrops(d,periods,rng);settleIdleEggDrops(d,periods,rng);d.idleSince=now-Math.max(0,(now-cursor)%5000);
+ if(legacy)captureIdlePet(d,now); // never back-credit pet XP from the pre-feature session
+ bumpIdleRevision(d);return {xp,coins,petXP};
 }
 function stopIdle(d,now=Date.now()){
  if(!d.idleSince)return idleHarvestReport(d);
- const h=ensureIdleHarvest(d);settleIdle(d,now);h.endedAt=Math.max(h.startedAt,d.idleSince,Math.floor(now));d.idleSince=0;
+ const h=ensureIdleHarvest(d);settleIdle(d,now);h.endedAt=Math.max(h.startedAt,d.idleSince,Math.floor(now));d.idleSince=0;d.idlePet=null;bumpIdleRevision(d);
  return idleHarvestReport(d);
 }
 function buyGem(d,id){const gem=GEMS.find(g=>g.id===id);if(!gem||d.coins<gem.price)return false;d.coins-=gem.price;d.gems[id]=(d.gems[id]||0)+1;return true}
-const api={VERSION,FORMS,activeForm,setForm,formStats,ALL,GEMS,isOrdinary,isElite,isTrainable,isNative,qualityMin,qualityMax,canAscendBeyondLegend,tribeIndex,combatReady,fresh,normalize,grantBirth,finishBirth,applyTrialGift,qualityIndex,creatureLevel,creatureBuild,assignPoints,grantBattleXP,setAppearance,lv,dayKey,resetDaily,recordDaily,questList,claimQuest,findEgg,eggQuality,hatch,INCUBATION_MS,startIncubation,claimIncubation,accelerationCost,accelerateIncubation,fight,journeyTotal,journeyRound,journeyPortraits,journeyKind,journeyAverage,journeyReward,journeyEncounter,clearJourney,startIdle,settleIdle,stopIdle,idleHarvestReport,recordIdleItem,buyGem,WEAPON_TRIBES,WEAPON_ROLES,WEAPON_GRADES,WEAPONS,weaponById,weaponName,weaponCount,weaponCompatible,grantWeapon,buyWeapon,BAG_CATEGORIES,bagSummary,GUARDIANS,guardianById,guardianName,guardianCount,buyGuardian,SPECIAL_SPECIES,specialSpecies,specialSpeciesName,SACRED_LOGIN_TARGET,recordSacredLogin,sacredActivityProgress,claimSacredEgg,hatchSacredEgg,specialOwned,appearanceOwned};if(typeof module!=='undefined')module.exports=api;else g.CityState=api;
+
+// Species IDs remain the art/combat IDs; every actual owned pet has an immutable instance key.
+// The primary record preserves the v2 save fields, new Legendary duplicates have isolated records.
+const primaryIndividual=id=>'p-'+id;
+const individualKeys=(d,id)=>appearanceOwned(d).includes(id)?[primaryIndividual(id),...Object.keys(d.petIndividuals||{}).filter(k=>d.petIndividuals[k].species===id).sort((a,b)=>(d.petIndividuals[a].created-d.petIndividuals[b].created)||a.localeCompare(b))]:[];
+const validIndividual=(d,id,key)=>appearanceOwned(d).includes(id)&&typeof key==='string'&&(key===primaryIndividual(id)||d.petIndividuals?.[key]?.species===id);
+const appearanceKey=d=>validIndividual(d,d.appearance,d.appearanceInstance)?d.appearanceInstance:primaryIndividual(d.appearance);
+function individualView(d,id,key=primaryIndividual(id)){
+ if(!validIndividual(d,id,key))return null;
+ if(key===primaryIndividual(id))return d;
+ const a=d.petIndividuals[key];const q={...d,qualities:{...d.qualities,[id]:a.quality},builds:{...d.builds,[id]:{xp:a.xp,alloc:a.alloc.slice()}},forms:{...d.forms},formBreakthroughs:{...d.formBreakthroughs}};
+ delete q.forms[id];delete q.formBreakthroughs[id];if(a.form)q.forms[id]=a.form;if(a.breakthrough)q.formBreakthroughs[id]=a.breakthrough;Object.defineProperty(q,"_pureViewKeys",{value:{...(d._pureViewKeys||{}),[id]:key},enumerable:false});return q;
+}
+function partyView(d,instances){let q={...d,qualities:{...d.qualities},builds:{...d.builds},forms:{...d.forms},formBreakthroughs:{...d.formBreakthroughs}};for(const [raw,key] of Object.entries(instances||{})){const id=Number(raw),v=individualView(d,id,key);if(!v)continue;if(!q._pureViewKeys)Object.defineProperty(q,"_pureViewKeys",{value:{},enumerable:false});q._pureViewKeys[id]=key;for(const k of ['qualities','builds','forms','formBreakthroughs']){if(Object.hasOwn(v[k],id))q[k][id]=v[k][id];else delete q[k][id]}}return q}
+function editIndividual(d,id,key,fn){
+ const v=individualView(d,id,key);if(!v)return false;
+ const result=fn(v);
+ if(v!==d&&result){const a=d.petIndividuals[key],b=creatureBuild(v,id);d.petIndividuals[key]={...a,xp:b.xp,alloc:b.alloc,form:b.form,breakthrough:b.breakthrough,rev:Math.max(Date.now(),a.rev+1)}}
+ return result;
+}
+function addIndividual(d,id){
+ if(!d.owned.includes(id)||qualityMax(id)!==3)return null;
+ d.petVersion=1;d.petIndividuals ||= {};
+ let key;do{key='i-'+id+'-'+(g.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))}while(d.petIndividuals[key]);
+ const now=Date.now();d.petIndividuals[key]={species:id,quality:'legendary',xp:0,alloc:[0,0,0,0,0,0],form:null,breakthrough:null,created:now,rev:now};return key;
+}
+function normalizeIndividuals(d,x){
+ d.petVersion=1;d.petIndividuals={};
+ for(const [key,a] of Object.entries(x?.petIndividuals||{})){
+  if(!a||!/^i-\d+-[a-z0-9-]+$/i.test(key)||!ALL.includes(a.species)||!key.startsWith('i-'+a.species+'-')||qualityMax(a.species)!==3||a.quality!=='legendary')continue;
+  if(!d.owned.includes(a.species))d.owned.push(a.species);
+  const xp=cleanPetXP(a.xp),level=levelFromXP(xp),form=FORMS[a.species]&&(a.form===FORMS[a.species].id||a.breakthrough===FORMS[a.species].id)?FORMS[a.species].id:null,breakthrough=a.breakthrough===FORMS[a.species]?.id?a.breakthrough:null;
+  d.petIndividuals[key]={species:a.species,quality:'legendary',xp,alloc:validAlloc(a.alloc,freePointBudget(3,level)),form,breakthrough,created:Math.max(0,Number(a.created)||0),rev:Math.max(0,Number(a.rev)||0)};
+ }
+ d.appearanceInstance=validIndividual(d,d.appearance,x?.appearanceInstance)?x.appearanceInstance:primaryIndividual(d.appearance);
+ // Baseline distinguishes genuinely edited primary fields from stale tabs.
+ Object.defineProperty(d,'_petBaseline',{value:JSON.stringify([d.qualities,d.builds,d.forms,d.formBreakthroughs,d.appearance,d.appearanceInstance]),writable:true,configurable:true,enumerable:false});
+}
+// Idle settlement is serialized by the browser bridge. A non-enumerable baseline
+// also prevents unrelated stale tab saves from regressing a newer settled cursor.
+const IDLE_FIELDS=['idleSince','idlePet','idleRevision','idleHarvest','idleEggTicks','idleDropTicks','idleDropMisses'];
+function idlePetXPMap(d){
+ const x={};for(const id of appearanceOwned(d)){x[primaryIndividual(id)]=creatureXP(d,id)}
+ for(const [k,a] of Object.entries(d.petIndividuals||{}))x[k]=cleanPetXP(a.xp);return x;
+}
+function rememberIdleBaseline(d){
+ const value={revision:idleInt(d.idleRevision),xp:idleInt(d.xp),coins:idleInt(d.coins),eggs:{...d.eggs},weapons:{...d.weaponInventory},petXP:idlePetXPMap(d)};
+ Object.defineProperty(d,'_idleBaseline',{value,writable:true,configurable:true,enumerable:false});return d;
+}
+function idleStaleError(){const e=new Error('Idle settlement changed in another tab');e.code='IDLE_STALE';return e}
+const mergeIdleDelta=(current,base,latest,cap=Number.MAX_SAFE_INTEGER)=>Math.max(0,Math.min(cap,idleInt(latest)+idleInt(current)-idleInt(base)));
+function preserveNewerIdle(d,latest){
+ const b=d._idleBaseline,actual=idleInt(latest.idleRevision),local=idleInt(d.idleRevision);
+ if(!b){if(local<actual)throw idleStaleError();return null}
+ if(actual<=b.revision)return null;
+ // A stale session action cannot be safely replayed here. Let the lock bridge reload
+ // and retry once rather than committing an overlapping settlement.
+ if(local!==b.revision)throw idleStaleError();
+ const localPetXP=idlePetXPMap(d),latestPetXP=idlePetXPMap(latest);
+ const merged={};for(const [k,xp] of Object.entries(latestPetXP)){
+  if(!Object.hasOwn(b.petXP,k)||xp<=b.petXP[k])continue;
+  merged[k]=Math.min(SAFE_PET_XP,xp+Math.max(0,(localPetXP[k]||0)-b.petXP[k]));
+ }
+ // Merge only when a newer idle settlement is known. Preserve rewards credited by
+ // that settlement alongside real purchases/hatches or other local balance deltas.
+ d.xp=mergeIdleDelta(d.xp,b.xp,latest.xp);d.coins=mergeIdleDelta(d.coins,b.coins,latest.coins);
+ for(const key of ['normal','rare','legendary'])d.eggs[key]=mergeIdleDelta(d.eggs?.[key],b.eggs?.[key],latest.eggs?.[key]);
+ const weapons={};for(const key of new Set([...Object.keys(d.weaponInventory||{}),...Object.keys(b.weapons||{}),...Object.keys(latest.weaponInventory||{})])){
+  const count=mergeIdleDelta(d.weaponInventory?.[key],b.weapons?.[key],latest.weaponInventory?.[key],99999);
+  if(count&&weaponById(key))weapons[key]=count
+ }
+ d.weaponInventory=weapons;
+ if(d.daily?.day===latest.daily?.day)d.daily.idle=latest.daily.idle;
+ for(const k of IDLE_FIELDS)d[k]=latest[k]&&typeof latest[k]==='object'?JSON.parse(JSON.stringify(latest[k])):latest[k];
+ return merged;
+}
+function applyMergedIdlePetXP(d,merged,latest){
+ if(!merged)return;
+ for(const [key,value] of Object.entries(merged)){
+  if(key.startsWith('p-')){
+   const id=Number(key.slice(2));if(!validIndividual(d,id,key))continue;
+   const view=creatureBuild(d,id),xp=Math.max(view.xp,creatureXP(d,id,value));
+   if(xp>view.xp)d.builds[id]={xp,alloc:view.alloc};
+  }else{
+   const a=d.petIndividuals?.[key];if(!a||!validIndividual(d,a.species,key))continue;
+   const xp=Math.max(cleanPetXP(a.xp),cleanPetXP(value));
+   if(xp>a.xp)d.petIndividuals[key]={...a,xp,rev:Math.max(Date.now(),(a.rev||0)+1,(latest.petIndividuals?.[key]?.rev||0)+1)};
+  }
+ }
+}
+
+// New pure-appearance progression is deliberately separate from the legacy #25
+// crystal-resonance breakthrough rules.
+const FORM_HEART_ID='form-heart',FORM_HEART_PRICE=12000;
+const PURE_FORMS=Object.freeze({32:Object.freeze({id:'wave-dragon',species:32})});
+const FORM_QUEST_TARGET=Object.freeze({wins:60,elite:10,guardian:3});
+const formNumber=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,max):0;
+const formHeartCount=d=>formNumber(d.materialInventory?.[FORM_HEART_ID],999999);
+function formBump(d){d.formQuestRevision=formNumber(d.formQuestRevision)+1}
+function formQuestEligible(d,id,key){
+ const f=PURE_FORMS[id],v=validIndividual(d,id,key)?individualView(d,id,key):null;
+ const aptitude=!!f&&isNative(id)&&!!v&&qualityIndex(v,id)===3;
+ const level=v?creatureLevel(v,id):0;
+ return {aptitude,level,levelOK:level>=50,heart:formHeartCount(d),combat:!!(aptitude&&combatReady(id)),form:f?.id||null};
+}
+function formQuestStatus(d,id,key){
+ const p=formQuestEligible(d,id,key),q=d.formQuests?.[key],u=d.formUnlocks?.[key];
+ return {...p,unlocked:!!(u&&u.species===id&&u.form===p.form),active:!!(u&&u.species===id&&u.form===p.form),quest:q&&q.species===id&&q.form===p.form?{...q,complete:q.wins>=60&&q.elite>=10&&q.guardian>=3}:null};
+}
+function normalizeFormProgress(d,x){
+ d.formQuestRevision=formNumber(x?.formQuestRevision);d.formQuests={};d.formUnlocks={};
+ for(const [key,q] of Object.entries(x?.formQuests||{})){
+  const id=q?.species,f=PURE_FORMS[id];if(!f||q.form!==f.id||!validIndividual(d,id,key))continue;
+  const wins=formNumber(q.wins,60),elite=Math.min(wins,formNumber(q.elite,10)),guardian=Math.min(elite,formNumber(q.guardian,3));
+  const start=formNumber(q.start),last=Math.max(start,formNumber(q.last));
+  d.formQuests[key]={species:id,form:f.id,wins,elite,guardian,start,last,claimed:q.claimed===true&&wins===60&&elite===10&&guardian===3};
+ }
+ for(const [key,u] of Object.entries(x?.formUnlocks||{})){
+  const id=u?.species,f=PURE_FORMS[id];if(!f||u.form!==f.id||!validIndividual(d,id,key))continue;
+  d.formUnlocks[key]={species:id,form:f.id,active:true};
+ }
+}
+function startFormQuest(d,id,key){
+ const s=formQuestStatus(d,id,key);if(!s.aptitude||!s.levelOK||!s.combat||s.quest||s.unlocked)return null;
+ d.formQuests ||= {};const start=journeyTotal(d);d.formQuests[key]={species:id,form:s.form,wins:0,elite:0,guardian:0,start,last:start,claimed:false};formBump(d);return formQuestStatus(d,id,key);
+}
+function recordFormQuestWin(d,party,instances,stage,total){
+ if(!instances||!Array.isArray(party)||!Number.isInteger(stage)||stage<1||stage>20||total!==journeyTotal(d))return false;
+ let changed=false;for(const id of new Set(party)){
+  const key=instances[id],q=d.formQuests?.[key];if(!q||q.claimed||q.species!==id||!validIndividual(d,id,key)||!combatReady(id)||total<=q.start||total<=q.last)continue;
+  if(q.wins>=60&&q.elite>=10&&q.guardian>=3)continue;
+  q.wins=Math.min(60,q.wins+1);if(stage%5===0)q.elite=Math.min(10,q.elite+1);if(stage===20)q.guardian=Math.min(3,q.guardian+1);q.last=total;changed=true;
+ }
+ if(changed)formBump(d);return changed;
+}
+function claimFormQuest(d,id,key){
+ const s=formQuestStatus(d,id,key);if(!s.aptitude||!s.quest?.complete||s.quest.claimed||formHeartCount(d)>=999999)return null;
+ d.materialInventory ||= {};d.materialInventory[FORM_HEART_ID]=formHeartCount(d)+1;d.formQuests[key].claimed=true;formBump(d);return {id:FORM_HEART_ID,count:1};
+}
+function buyFormHeart(d){
+ if(!Number.isSafeInteger(d.coins)||d.coins<FORM_HEART_PRICE||formHeartCount(d)>=999999)return null;
+ d.materialInventory ||= {};d.coins-=FORM_HEART_PRICE;d.materialInventory[FORM_HEART_ID]=formHeartCount(d)+1;formBump(d);return {id:FORM_HEART_ID,count:1,price:FORM_HEART_PRICE};
+}
+function unlockPureForm(d,id,key){
+ const s=formQuestStatus(d,id,key);if(!s.aptitude||!s.levelOK||s.unlocked||s.heart<1)return null;
+ d.formUnlocks ||= {};d.formUnlocks[key]={species:id,form:s.form,active:true};d.materialInventory[FORM_HEART_ID]=s.heart-1;if(!d.materialInventory[FORM_HEART_ID])delete d.materialInventory[FORM_HEART_ID];formBump(d);return formQuestStatus(d,id,key);
+}
+function setPureForm(d,id,key,on){
+ const s=formQuestStatus(d,id,key);return s.unlocked&&on===true;
+}
+function activePureForm(d,id,key=primaryIndividual(id)){const f=PURE_FORMS[id],u=d.formUnlocks?.[key];return f&&u?.species===id&&u.form===f.id&&validIndividual(d,id,key)?f:null}
+function rememberFormBaseline(d){Object.defineProperty(d,'_formBaseline',{value:{revision:formNumber(d.formQuestRevision),coins:formNumber(d.coins),xp:formNumber(d.xp),wins:formNumber(d.wins),total:journeyTotal(d),eggs:{...d.eggs},daily:{day:d.daily?.day,wins:formNumber(d.daily?.wins)}},writable:true,configurable:true,enumerable:false});return d;}
+function preserveNewerForms(d,latest,idleMerged){
+ const b=d._formBaseline,actual=formNumber(latest.formQuestRevision),local=formNumber(d.formQuestRevision);
+ if(!b){if(local<actual)throw Object.assign(Error('Newer form transaction'),{code:'FORM_STALE'});return;}
+ if(actual<=b.revision)return;
+ if(local!==b.revision)throw Object.assign(Error('Newer form transaction'),{code:'FORM_STALE'});
+ d.formQuestRevision=actual;d.formQuests=latest.formQuests;d.formUnlocks=latest.formUnlocks;d.materialInventory||={};
+ const n=formHeartCount(latest);if(n)d.materialInventory[FORM_HEART_ID]=n;else delete d.materialInventory[FORM_HEART_ID];
+  if(!idleMerged)d.coins=mergeIdleDelta(d.coins,b.coins,latest.coins);
+ // A stale open page must never roll back a newer task-linked victory or
+ // its accounted reward. The idle merge has already merged XP/coins/eggs when present.
+ const newerTotal=journeyTotal(latest);
+ if(newerTotal>formNumber(b.total)&&journeyTotal(d)<=newerTotal){
+  d.journeyClearedTotal=newerTotal;d.stageCleared=newerTotal%20;
+  d.wins=mergeIdleDelta(d.wins,b.wins,latest.wins);
+  if(!idleMerged){d.xp=mergeIdleDelta(d.xp,b.xp,latest.xp);for(const k of ['normal','rare','legendary'])d.eggs[k]=mergeIdleDelta(d.eggs[k],b.eggs?.[k],latest.eggs?.[k]);}
+  if(d.daily?.day===latest.daily?.day&&b.daily?.day===d.daily.day)d.daily.wins=mergeIdleDelta(d.daily.wins,b.daily.wins,latest.daily.wins);
+ }
+}
+
+const PET_ARCHIVE='mengbeast-pet-individuals-v1';
+function loadPersisted(storage,key='mengbeast-city-v2-state'){
+ let x;try{x=JSON.parse(storage.getItem(key)||'null')}catch{}
+ let d=normalize(x);try{const side=JSON.parse(storage.getItem(PET_ARCHIVE)||'null');if(side&&x&&x.v===VERSION){const merged={...(d.petIndividuals||{})};for(const [k,a] of Object.entries(side))if(!merged[k]||(a.rev||0)>(merged[k].rev||0))merged[k]=a;normalizeIndividuals(d,{...d,petIndividuals:merged})}}catch{}return rememberFormBaseline(rememberIdleBaseline(d));
+}
+function persist(storage,key,d){
+ const latest=loadPersisted(storage,key);const hasSave=!!storage.getItem(key),idleMerged=hasSave?preserveNewerIdle(d,latest):null;
+ if(hasSave){
+  preserveNewerForms(d,latest,idleMerged);
+  if(!(latest.birth?.status==="pending"&&d.birth?.status==="revealed"&&d.birth?.mode==="new"))d.owned=[...new Set([...d.owned,...latest.owned])];d.petIndividuals ||= {};
+  for(const [k,a] of Object.entries(latest.petIndividuals||{}))if(!d.petIndividuals[k]||(a.rev||0)>(d.petIndividuals[k].rev||0))d.petIndividuals[k]=a;
+  for(const a of Object.values(d.petIndividuals))if(!d.owned.includes(a.species))d.owned.push(a.species); if(d._petBaseline){const base=JSON.parse(d._petBaseline);for(const [i,k] of ['qualities','builds','forms','formBreakthroughs'].entries()){
+   const fields=d[k]||(d[k]={}),prev=base[i]||{},fresh=latest[k]||{};for(const id of new Set([...Object.keys(prev),...Object.keys(fresh),...Object.keys(fields)]))if(JSON.stringify(fields[id])===JSON.stringify(prev[id])){if(Object.hasOwn(fresh,id))fields[id]=fresh[id];else delete fields[id]}
+  }
+  if(d.appearance===base[4]&&d.appearanceInstance===base[5]){d.appearance=latest.appearance;d.appearanceInstance=latest.appearanceInstance}}
+ }
+ // A previously evidenced legacy evolution cannot be removed by an older tab.
+ for(const id of d.owned||[]){const f=FORMS[id];if(f&&(activeForm(d,id)||activeForm(latest,id))){d.forms ||= {};d.forms[id]=f.id}if(f&&activeBreakthrough(latest,id)){d.formBreakthroughs ||= {};d.formBreakthroughs[id]=f.id}}
+ for(const [key,a] of Object.entries(d.petIndividuals||{})){const f=FORMS[a.species],prior=latest.petIndividuals?.[key];if(f&&(a.form===f.id||a.breakthrough===f.id||prior?.form===f.id||prior?.breakthrough===f.id))a.form=f.id;if(f&&prior?.breakthrough===f.id)a.breakthrough=f.id;}
+ applyMergedIdlePetXP(d,idleMerged,latest);d.petVersion=1;d.appearanceInstance=appearanceKey(d);
+ storage.setItem(key,JSON.stringify(d));storage.setItem(PET_ARCHIVE,JSON.stringify(d.petIndividuals||{}));
+ Object.defineProperty(d,'_petBaseline',{value:JSON.stringify([d.qualities,d.builds,d.forms,d.formBreakthroughs,d.appearance,d.appearanceInstance]),writable:true,configurable:true,enumerable:false});rememberIdleBaseline(d);rememberFormBaseline(d);
+}
+
+const api={FORM_HEART_ID,FORM_HEART_PRICE,PURE_FORMS,FORM_QUEST_TARGET,formHeartCount,formQuestStatus,startFormQuest,claimFormQuest,buyFormHeart,unlockPureForm,setPureForm,activePureForm,primaryIndividual,individualKeys,validIndividual,appearanceKey,individualView,partyView,editIndividual,loadPersisted,persist,VERSION,FORMS,activeForm,setForm,activeBreakthrough,canBreakthrough,breakthroughForm,formStats,ALL,GEMS,isOrdinary,isElite,isTrainable,isNative,qualityMin,qualityMax,canAscendBeyondLegend,tribeIndex,combatReady,fresh,normalize,grantBirth,finishBirth,applyTrialGift,qualityIndex,effectiveTier,isSacredTranscended,qualityLevelCap,creatureLevelCap,xpForLevel,levelFromXP,levelForQuality,levelGrowth,freePointBudget,levelStage,creatureProgress,creatureLevel,creatureBuild,assignPoints,grantCreatureXP,battleXPRecipients,grantBattleXP,setAppearance,lv,dayKey,resetDaily,recordDaily,questList,claimQuest,findEgg,eggQuality,hatch,hatchTen,canGetSacredBonus,SACRED_TEN_CHANCE,INCUBATION_MS,startIncubation,claimIncubation,accelerationCost,accelerateIncubation,fight,journeyTotal,journeyRound,journeyLocation,journeyRoundLocation,JOURNEY_SECTION_WINS,JOURNEY_CHAPTER_SECTIONS,JOURNEY_CHAPTER_WINS,journeyPlan,journeyPortraits,journeyKind,journeyAverage,journeyReward,journeyEncounter,clearJourney,startIdle,settleIdle,stopIdle,idleHarvestReport,recordIdleItem,buyGem,WEAPON_TRIBES,WEAPON_ROLES,WEAPON_GRADES,WEAPONS,weaponById,weaponName,weaponCount,weaponCompatible,grantWeapon,buyWeapon,BAG_CATEGORIES,bagSummary,GUARDIANS,guardianById,guardianName,guardianCount,buyGuardian,SPECIAL_SPECIES,specialSpecies,specialSpeciesName,SACRED_LOGIN_TARGET,recordSacredLogin,sacredActivityProgress,claimSacredEgg,hatchSacredEgg,specialOwned,appearanceOwned};if(typeof module!=='undefined')module.exports=api;else g.CityState=api;
 })(typeof window==='undefined'?globalThis:window);
