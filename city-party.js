@@ -29,7 +29,7 @@ function open(){ensure();state=read();available=state.owned.filter(C.combatReady
 }
 function notice(t){$('#partyNotice').textContent=t||''}
 function render(){const w=text();$('#partyCount').textContent=draft.ids.length+'/5';$('#partySave').disabled=draft.ids.length!==5;renderField();renderRoster()}
-function cardImg(id){const im=document.createElement('img');im.src='assets/portraits/'+id+'.png';im.alt='';im.draggable=false;return im}
+function cardImg(id){const im=document.createElement('img');im.src=C.activeForm(state,id)?'assets/forms/25/side-idle.webp?v=85':'assets/portraits/'+id+'.png';im.alt='';im.draggable=false;return im}
 function posCSS(el,p){el.style.left=((p.x-ZONE.x0)/(ZONE.x1-ZONE.x0)*100)+'%';el.style.top=((p.y-ZONE.y0)/(ZONE.y1-ZONE.y0)*100)+'%'}
 function renderField(){const plane=$('#partyPlane'),w=text();plane.replaceChildren();
  // Subtle empty location marks are only for draft slots, not restriction zones.

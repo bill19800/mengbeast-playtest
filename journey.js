@@ -1,7 +1,7 @@
 (function(){'use strict';
 const page=$('journeyPage'),arena=$('journeyArena'),nodes=$('journeyNodes');
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=84-ancient-forest';
+const BATTLE_URL='battle.html?v=85-form';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};

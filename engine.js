@@ -49,14 +49,15 @@ function addEnergy(u,n){if(u.statBlock)u.energy=clamp(u.energy+n,0,u.statBlock.r
 function basicRecovery(u,skill){if(!u.statBlock||skill)return;const a=u.rootAct||u.barkAct||u.mageAct||u.supportAct||(u.leaf?.kind!=='hover'?u.leaf:null);const kind=a?.kind;if(kind&&!['double','bash','basic','pollen'].includes(kind))return;if(a&&a===u.lastBasicGain)return;if(a)u.lastBasicGain=a;addEnergy(u,u.statBlock.energy==='rage'?(u.role==='tank'?7:8):4)}
 function ccDuration(s,v,kind,sec){if(!v.statBlock)return sec;const prev=v.ccHistory?.[kind],n=prev&&s.time-prev.at<6?Math.min(2,prev.n+1):0;v.ccHistory||(v.ccHistory={});v.ccHistory[kind]={at:s.time,n};return sec*(1-v.statBlock.cc)*[1,.65,.35][n]}
 function configureUnit(d,team,profile){if(!M||!profile)return null;const role=M.roles.find(r=>r.id===d.id)||M.roles.find(r=>r.id===({mage:25,heal:27,fighter:26,tank:29})[d.role]);if(!role)return null;
- const b=M.derive(role,clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0]);if(team===1&&profile.encounter){for(const k of ['pdr','mdr','cc','evade'])b[k]*=profile.defScale;b.regen*=profile.resourceScale;b.resourceStart=Math.round(b.resourceStart*profile.resourceScale)}
+ let b=M.derive(role,clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0]);if(team===1&&profile.encounter){for(const k of ['pdr','mdr','cc','evade'])b[k]*=profile.defScale;b.regen*=profile.resourceScale;b.resourceStart=Math.round(b.resourceStart*profile.resourceScale)}
+ if(team===0&&d.id===25&&profile.form==="crystal-resonance")b={...b,hp:Math.round(b.hp*1.05),matk:b.matk*1.08,regen:b.regen*1.08};
  return {...b,energy:role.energy,quality:clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),roleId:role.id};
 }
 function unit(d,team,i,profile=null){
  const xs=[140,140,190,274,274], ys=[830,1050,1270,945,1170];
  const ex=[760,760,626,626,760],ey=[830,1050,945,1170,1290];
  const b=configureUnit(d,team,profile),scaled=team===1&&profile?.encounter,melee=d.role==='fighter'||d.role==='tank',baseline=team===1&&b&&!profile?.encounter?configureUnit(d,team,{quality:0,level:1}):null,hp=b?(baseline?Math.round(d.hp*b.hp/baseline.hp):b.hp):d.hp,atk=b?(baseline?d.atk*(melee?b.patk/baseline.patk:b.matk/baseline.matk):(melee?b.patk:b.matk)):d.atk;
- return {...d,range:rangeFor(d),team,key:team+'-'+d.id,hp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,maxhp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,atk:scaled?atk*profile.atkScale:atk,healPower:(b?(baseline?d.atk*b.heal/baseline.heal:b.heal):d.atk)*(scaled?profile.healScale:1),spd:b?d.spd*b.movement:d.spd,statBlock:b,energy:b?b.resourceStart:0,x:safeSlots?.[team]?.[i]?.x??(team===0?xs[i]:ex[i]),y:safeSlots?.[team]?.[i]?.y??(team===0?ys[i]:ey[i]),_forestNav:!!NAV,face:team===0?'right':'left',cd:0,shield:0,order:null,anim:null,moving:false};
+ return {...d,form:team===0&&d.id===25&&profile?.form==="crystal-resonance"?profile.form:null,range:rangeFor(d),team,key:team+'-'+d.id,hp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,maxhp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,atk:scaled?atk*profile.atkScale:atk,healPower:(b?(baseline?d.atk*b.heal/baseline.heal:b.heal):d.atk)*(scaled?profile.healScale:1),spd:b?d.spd*b.movement:d.spd,statBlock:b,energy:b?b.resourceStart:0,x:safeSlots?.[team]?.[i]?.x??(team===0?xs[i]:ex[i]),y:safeSlots?.[team]?.[i]?.y??(team===0?ys[i]:ey[i]),_forestNav:!!NAV,face:team===0?'right':'left',cd:0,shield:0,order:null,anim:null,moving:false};
 }
 function validParty(ids){return Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every(id=>defs.some(d=>d.id===id))}
 // Persistent party preset validation is independent of the active battle.
@@ -606,7 +607,7 @@ function resolveMage(s,u,dt,near,enemies,dodging){
    }
    if(a.kind==='tree'){
     const point={x:a.tx,y:a.ty};const victims=enemies.filter(v=>dist(v,point)<=MAGE_RULES.treeRadius&&alive(v));a.victims=victims.map(v=>v.key);
-    for(const v of victims){damage(s,u,v,u.atk*1.2,false);if(alive(v))mageBind(s,u,v,MAGE_RULES.treeRoot,true);s.stats.mageTreeHits++}mageSound(s,'root-tighten',u)
+    for(const v of victims){damage(s,u,v,u.atk*1.2,false);if(alive(v))mageBind(s,u,v,u.form==="crystal-resonance"?3.4:MAGE_RULES.treeRoot,true);s.stats.mageTreeHits++}mageSound(s,'root-tighten',u)
    }
    u.anim=null
   }

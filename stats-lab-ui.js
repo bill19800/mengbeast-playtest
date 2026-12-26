@@ -42,7 +42,7 @@ $('recommend').onclick=()=>{alloc=M.apportion(r.recommend,M.budget(q,level).free
 function pct(x){return (x*100).toFixed(1)+'%'}
 function metric(label,val,delta){const div=document.createElement('div');div.className='metric';div.innerHTML='<span>'+label+'</span><b>'+val+'</b><small>'+(delta&&delta!=='0'?'＋'+delta:'&nbsp;')+'</small>';return div}
 function render(){
- q=Math.max(C.qualityMin(r.id),Math.min(C.qualityMax(r.id),q));const d=M.derive(r,q,level,alloc),base=M.derive(r,q,level);$('portrait').src=pics[r.id];$('portrait').alt=L(r.name);$('idea').textContent=L(r.idea);$('level').value=level;$('levelNumber').value=level;
+ q=Math.max(C.qualityMin(r.id),Math.min(C.qualityMax(r.id),q));const f=live?C.activeForm(data,r.id):null,d=C.formStats(M.derive(r,q,level,alloc),f),base=C.formStats(M.derive(r,q,level),f);$('portrait').src=f?'assets/forms/25/front-idle.webp?v=85':pics[r.id];$('portrait').alt=L(r.name);$('idea').textContent=L(r.idea);$('level').value=level;$('levelNumber').value=level;
  for(const b of $('qualities').children){b.setAttribute('aria-pressed',String(Number(b.dataset.quality)===q));b.disabled=live||(Number(b.dataset.quality)<C.qualityMin(r.id)||Number(b.dataset.quality)>C.qualityMax(r.id))}
  for(const k of ['total','fixed','free','remaining'])$(k).textContent=d[k];
  $('attrRows').replaceChildren(...M.attrs.map((a,i)=>{let row=document.createElement('div');row.className='attribute';let ratio=Math.min(100,d.raw[i]/d.total*100),added=d.raw[i]?d.alloc[i]/d.raw[i]*100:0;

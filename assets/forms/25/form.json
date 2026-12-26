@@ -1,0 +1,48 @@
+{
+  "id": 25,
+  "form": "crystal-resonance",
+  "name": "结晶共鸣",
+  "assetVersion": "L85",
+  "poses": [
+    {
+      "name": "side-idle",
+      "anchor": [
+        168,
+        320
+      ],
+      "canvas": [
+        336,
+        336
+      ]
+    },
+    {
+      "name": "side-crouch",
+      "anchor": [
+        168,
+        320
+      ],
+      "canvas": [
+        336,
+        336
+      ]
+    },
+    {
+      "name": "side-cast",
+      "anchor": [
+        168,
+        320
+      ],
+      "canvas": [
+        336,
+        336
+      ]
+    }
+  ],
+  "frontIdleFrames": 32,
+  "frontIdleDurationMs": 4000,
+  "treeSize": [
+    640,
+    640
+  ],
+  "note": "Original approved front #336 and transparent animation #337; new right-facing assets and spectral apparition use approved #347 video as visual reference. Flip for left-facing; body scale consistent with original pet."
+}
