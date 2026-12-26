@@ -17,7 +17,7 @@ const waitBound=(promise,ms=1500)=>Promise.race([Promise.resolve(promise).catch(
 let cachePromise=null;
 async function cache(){if(!('caches'in window))return null;if(!cachePromise)cachePromise=waitBound(caches.open(cacheName));return cachePromise}
 function abortError(){return new DOMException('Download stopped','AbortError')}
-async function fetchBlob(path,opts={}){
+async function rawFetchBlob(path,opts={}){
  const k=key(path),m=manifest[k],u=url(path),signal=opts.signal,notify=typeof opts.onProgress==='function'?opts.onProgress:()=>{};
  if(signal?.aborted)throw abortError();
  if(memory.has(k)){notify({loaded:m.bytes,total:m.bytes,cached:true,path:k});return memory.get(k)}
@@ -34,6 +34,12 @@ async function fetchBlob(path,opts={}){
  memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')await waitBound(c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}})),3000);
  notify({loaded:b.size,total:m.bytes,path:k});return b;
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+}
+async function fetchBlob(path,opts={}){
+ const k=key(path),signal=opts.signal;if(signal?.aborted)throw abortError();
+ if(pending.has(k)){try{const b=await pending.get(k);if(signal?.aborted)throw abortError();opts.onProgress?.({loaded:b.size,total:manifest[k].bytes,cached:true,path:k});return b}catch(e){if(signal?.aborted)throw e}}
+ if(pending.has(k))return fetchBlob(path,opts);
+ const job=rawFetchBlob(path,opts);pending.set(k,job);try{return await job}finally{if(pending.get(k)===job)pending.delete(k)}
 }
 async function prepare(paths,onProgress=()=>{},opts={}){
  const ks=[...new Set(paths.map(key))],tot=ks.reduce((n,k)=>n+manifest[k].bytes,0),bytes=new Map();let done=0,failed=0,i=0;
