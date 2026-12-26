@@ -21,25 +21,24 @@ async function rawFetchBlob(path,opts={}){
  const k=key(path),m=manifest[k],u=url(path),signal=opts.signal,notify=typeof opts.onProgress==='function'?opts.onProgress:()=>{};
  if(signal?.aborted)throw abortError();
  if(memory.has(k)){notify({loaded:m.bytes,total:m.bytes,cached:true,path:k});return memory.get(k)}
- let c=await cache(),hit=c&&await waitBound(c.match(u));if(hit){const b=await hit.blob();if(b.size===m.bytes){memory.set(k,b);notify({loaded:b.size,total:m.bytes,cached:true,path:k});return b}}
+ let c=await cache(),hit=c&&await waitBound(c.match(u));if(hit){const b=await waitBound(hit.blob(),1500);if(b?.size===m.bytes){memory.set(k,b);notify({loaded:b.size,total:m.bytes,cached:true,path:k});return b}}
  if(signal?.aborted)throw abortError();
- const controller=new AbortController();let timer,received=0;
- const stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});
- function arm(){clearTimeout(timer);timer=setTimeout(()=>controller.abort(),25000)}
- try{
- arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);arm();let b;
- if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k});arm()}b=new Blob(parts,{type:'image/webp'})}
+ const controller=new AbortController();let timer,hard,received=0,finished=false,fail;const deadline=new Promise((_,reject)=>{fail=reject});
+ const stop=()=>{if(!finished){controller.abort();fail(abortError())}};signal?.addEventListener('abort',stop,{once:true});
+ function arm(){clearTimeout(timer);timer=setTimeout(()=>{controller.abort();fail(Error('No download progress: '+k))},25000)}
+ const run=(async()=>{arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);arm();let b;
+ if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;if(controller.signal.aborted)throw abortError();parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k});arm()}b=new Blob(parts,{type:'image/webp'})}
  else {b=await r.blob();received=b.size;notify({loaded:received,total:m.bytes,path:k})}
- if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
- memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')await waitBound(c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}})),3000);
- notify({loaded:b.size,total:m.bytes,path:k});return b;
- }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+ if(controller.signal.aborted||signal?.aborted)throw abortError();if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
+ memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
+ notify({loaded:b.size,total:m.bytes,path:k});return b;})();
+ hard=setTimeout(()=>{controller.abort();fail(Error('Download timeout: '+k))},120000);
+ try{return await Promise.race([run,deadline])}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
 }
 async function fetchBlob(path,opts={}){
  const k=key(path),signal=opts.signal;if(signal?.aborted)throw abortError();
- if(pending.has(k)){try{const b=await pending.get(k);if(signal?.aborted)throw abortError();opts.onProgress?.({loaded:b.size,total:manifest[k].bytes,cached:true,path:k});return b}catch(e){if(signal?.aborted)throw e}}
- if(pending.has(k))return fetchBlob(path,opts);
- const job=rawFetchBlob(path,opts);pending.set(k,job);try{return await job}finally{if(pending.get(k)===job)pending.delete(k)}
+ const old=pending.get(k);if(old){try{const b=old.signal===signal?await old.job:await waitBound(old.job,1500);if(signal?.aborted)throw abortError();if(b?.size===manifest[k].bytes){opts.onProgress?.({loaded:b.size,total:manifest[k].bytes,cached:true,path:k});return b}}catch(e){if(signal?.aborted)throw e}}
+ const job=rawFetchBlob(path,opts),entry={job,signal};pending.set(k,entry);try{return await job}finally{if(pending.get(k)===entry)pending.delete(k)}
 }
 async function prepare(paths,onProgress=()=>{},opts={}){
  const ks=[...new Set(paths.map(key))],tot=ks.reduce((n,k)=>n+manifest[k].bytes,0),bytes=new Map();let done=0,failed=0,i=0;

@@ -4949,25 +4949,24 @@ async function rawFetchBlob(path,opts={}){
  const k=key(path),m=manifest[k],u=url(path),signal=opts.signal,notify=typeof opts.onProgress==='function'?opts.onProgress:()=>{};
  if(signal?.aborted)throw abortError();
  if(memory.has(k)){notify({loaded:m.bytes,total:m.bytes,cached:true,path:k});return memory.get(k)}
- let c=await cache(),hit=c&&await waitBound(c.match(u));if(hit){const b=await hit.blob();if(b.size===m.bytes){memory.set(k,b);notify({loaded:b.size,total:m.bytes,cached:true,path:k});return b}}
+ let c=await cache(),hit=c&&await waitBound(c.match(u));if(hit){const b=await waitBound(hit.blob(),1500);if(b?.size===m.bytes){memory.set(k,b);notify({loaded:b.size,total:m.bytes,cached:true,path:k});return b}}
  if(signal?.aborted)throw abortError();
- const controller=new AbortController();let timer,received=0;
- const stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});
- function arm(){clearTimeout(timer);timer=setTimeout(()=>controller.abort(),25000)}
- try{
- arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);arm();let b;
- if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k});arm()}b=new Blob(parts,{type:'image/webp'})}
+ const controller=new AbortController();let timer,hard,received=0,finished=false,fail;const deadline=new Promise((_,reject)=>{fail=reject});
+ const stop=()=>{if(!finished){controller.abort();fail(abortError())}};signal?.addEventListener('abort',stop,{once:true});
+ function arm(){clearTimeout(timer);timer=setTimeout(()=>{controller.abort();fail(Error('No download progress: '+k))},25000)}
+ const run=(async()=>{arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);arm();let b;
+ if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;if(controller.signal.aborted)throw abortError();parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k});arm()}b=new Blob(parts,{type:'image/webp'})}
  else {b=await r.blob();received=b.size;notify({loaded:received,total:m.bytes,path:k})}
- if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
- memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')await waitBound(c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}})),3000);
- notify({loaded:b.size,total:m.bytes,path:k});return b;
- }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
+ if(controller.signal.aborted||signal?.aborted)throw abortError();if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
+ memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
+ notify({loaded:b.size,total:m.bytes,path:k});return b;})();
+ hard=setTimeout(()=>{controller.abort();fail(Error('Download timeout: '+k))},120000);
+ try{return await Promise.race([run,deadline])}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
 }
 async function fetchBlob(path,opts={}){
  const k=key(path),signal=opts.signal;if(signal?.aborted)throw abortError();
- if(pending.has(k)){try{const b=await pending.get(k);if(signal?.aborted)throw abortError();opts.onProgress?.({loaded:b.size,total:manifest[k].bytes,cached:true,path:k});return b}catch(e){if(signal?.aborted)throw e}}
- if(pending.has(k))return fetchBlob(path,opts);
- const job=rawFetchBlob(path,opts);pending.set(k,job);try{return await job}finally{if(pending.get(k)===job)pending.delete(k)}
+ const old=pending.get(k);if(old){try{const b=old.signal===signal?await old.job:await waitBound(old.job,1500);if(signal?.aborted)throw abortError();if(b?.size===manifest[k].bytes){opts.onProgress?.({loaded:b.size,total:manifest[k].bytes,cached:true,path:k});return b}}catch(e){if(signal?.aborted)throw e}}
+ const job=rawFetchBlob(path,opts),entry={job,signal};pending.set(k,entry);try{return await job}finally{if(pending.get(k)===entry)pending.delete(k)}
 }
 async function prepare(paths,onProgress=()=>{},opts={}){
  const ks=[...new Set(paths.map(key))],tot=ks.reduce((n,k)=>n+manifest[k].bytes,0),bytes=new Map();let done=0,failed=0,i=0;
@@ -5004,7 +5003,7 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118-121-runtime-123-reduced-reset-l127-wechat-level-correction128-easy-restart130-reuse131';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118-121-runtime-123-reduced-reset-l127-wechat-level-correction128-easy-restart130-reuse131-critical132';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
@@ -5411,7 +5410,7 @@ function refreshStats(){if(!active)return;syncChapterMap();syncRepresentative();
 // start the already-preloaded soundtrack in the existing, activated document.
 function fight(){
  window.RootIdlePreview?.stop();window.Mage25?.stopPreview();
- if(isFighting||modeSelectionPending)return;const expected=C.journeyContext(data,selected);if(!expected.practice&&selected!==expected.stage)return;
+ if(isFighting||modeSelectionPending)return;bootstrapController?.abort();const expected=C.journeyContext(data,selected);if(!expected.practice&&selected!==expected.stage)return;
  save();const live=C.loadPersisted(localStorage),context=C.journeyContext(live,selected);if(JSON.stringify(expected)!==JSON.stringify(context)){data=live;selected=context.stage;header();render();return}data=live;try{sessionStorage.setItem(RETURN_KEY,String(context.stage));sessionStorage.setItem(ROUND_KEY,String(context.round));sessionStorage.setItem(CONTEXT_KEY,JSON.stringify(context))}catch{return}
  isFighting=true;stopSceneClock();battleStartTotal=C.journeyTotal(data);autoUI();
  window.GameMusic?.enterBattle(context.region);
@@ -5452,8 +5451,8 @@ window.Journey={open,close:leave,isOpen:()=>active,isFighting:()=>isFighting,ret
 ;/* full-game-download.js */
 /* User-initiated full resource download. No automatic download or save access. */
 (function(g){'use strict';
-const VERSION='132-repeat-cache',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
-const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L132.json',base).href;
+const VERSION='133-critical-timeout',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
+const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L133.json',base).href;
 const own=base.pathname==='/mengbeast-playtest/'&&(base.hostname==='bill19800.github.io'||base.hostname==='127.0.0.1'||base.hostname==='localhost');
 const safe=p=>typeof p==='string'&&p.length>0&&!p.startsWith('/')&&!/[\\?#]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
 const fileURL=p=>new URL(p.split('/').map(encodeURIComponent).join('/'),base).href;
