@@ -34,3 +34,7 @@
 #modal .battleResultFooter #score,#modal .battleResultFooter #battlePetXPInfo{display:none!important}
 #modal:has(#battleHarvest:not([hidden])) .battleResultFooter #battleXPInfo{display:none!important}
 @media(max-width:350px){.battleReportBody{padding-inline:6px}.battleReportMetricHead,.battleReportRow{grid-template-columns:minmax(73px,1.08fr) repeat(3,minmax(0,1fr));gap:3px;padding-inline:4px}.battleReportArt{width:30px;height:30px}.battleReportValue{font-size:11px}}
+/* L125 report only after final result; occupy the former redundant result orb slot. */
+body:not([data-phase=done]) #battleReportOrb{display:none!important}
+#modal .battleResultActions #battleReportOrb.battleReportOrb{position:static;inset:auto;display:grid;place-items:center;width:54px;height:54px;min-width:44px;min-height:44px;flex:none;margin:0;padding:0;pointer-events:auto;z-index:auto}
+@media(max-width:350px){#modal .battleResultActions #battleReportOrb.battleReportOrb{width:49px;height:49px}}

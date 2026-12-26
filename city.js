@@ -482,6 +482,7 @@ window.addEventListener('resize',indicator);document.addEventListener('keydown',
 let idleStorageDirty=false,idleTickTask=null,idleActionTask=null;
 const idleFailureText=()=>({zh:'挂机同步暂不可用，请重试。',en:'Idle synchronization unavailable. Try again.',ja:'放置同期ができません。再試行してください。',ko:'방치 동기화가 불가능합니다. 다시 시도하세요。'})[lang]||'Idle synchronization unavailable.';
 function idleApply(packet){const latest=packet.data;
+ const oldReset=data.ownedLevelReset,newReset=latest.ownedLevelReset;const resetChanged=!!newReset&&(oldReset?.epoch!==newReset.epoch||oldReset?.seq!==newReset.seq)&&JSON.stringify([data.builds,data.petIndividuals])!==JSON.stringify([latest.builds,latest.petIndividuals]);if(resetChanged){data=latest;header();if(opened==='codex'||opened==='profile'){const y=body.scrollTop;renderPanel();body.scrollTop=y}else if(opened==='roam'&&!battling)roamPanel();return}
  if(packet.changed||packet.action!=='settle'||latest.idleRevision!==data.idleRevision||latest.idleSince!==data.idleSince){data=latest;header();if(opened==='roam'&&!battling)roamPanel();if(opened==='tasks'){const y=body.scrollTop;taskPanel();body.scrollTop=y}}
 }
 function idleTick(){if(window.Journey?.isFighting()||idleTickTask||idleActionTask||(!data.idleSince&&!idleStorageDirty))return;

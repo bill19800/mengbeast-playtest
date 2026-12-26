@@ -5,7 +5,7 @@ const selector='.rankedOwnedRoster > .card,.rankedOwnedRoster > .specialCreature
 const windSelector='#drawer .roster .card[data-id="47"],#drawer .appearanceCard[data-appearance="47"],#drawer .profileLarge[data-id="47"]';
 const waveSelector='#drawer .roster .card[data-id="32"],#drawer .appearanceCard[data-appearance="32"],#drawer .profileLarge[data-id="32"]';
 const waveForm=card=>Number(card.dataset.id||card.dataset.appearance)===32&&!!C.activePureForm(data,32,card.dataset.petKey||C.primaryIndividual(32));const observed=new Set(),visible=new Set(),live=new Map(),cache=new Map();
-const labels={zh:['战队','当前参战'],en:['Team','In battle'],ja:['戦隊','戦闘中'],ko:['전투팀','참전 중']};
+const labels={zh:['出战','出战中'],en:['Deployed','In battle'],ja:['出撃','戦闘中'],ko:['출전','전투 중']};
 const local=()=>labels[lang]||labels.en;
 let scanTimer=0,lastDraw=0,raf=0,cacheRelease=0;
 function currentTeam(){
@@ -20,7 +20,7 @@ function currentTeam(){
  return {live:false,ids:new Set(actual.filter(id=>ids.includes(id))),keys:new Set(actual.filter(id=>ids.includes(id)).map(id=>C.validIndividual(state,id,prior[id])?prior[id]:C.primaryIndividual(id)))}
 }
 function badge(card,team){
- const art=card.querySelector('.portrait');if(!art)return;let b=art.querySelector(':scope > .petTeamBadge');const speciesMode=opened==='codex'&&codexEntry==='tribes'&&!ownedOnly&&!!card.closest('#drawer'),id=Number(card.dataset.id),inTeam=!card.classList.contains('locked')&&(speciesMode?team.ids.has(id):team.keys.has(card.dataset.petKey));if(!inTeam){b?.remove();card.removeAttribute('data-team-member');return}
+ const art=card.querySelector('.portrait');if(!art)return;let b=art.querySelector(':scope > .petTeamBadge');const id=Number(card.dataset.id||card.dataset.appearance),inTeam=!card.classList.contains('locked')&&team.ids.has(id)&&team.keys.has(card.dataset.petKey);if(!inTeam){b?.remove();card.removeAttribute('data-team-member');return}
  const label=local()[team.live?1:0];if(!b){b=document.createElement('span');b.className='petTeamBadge';b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 16.5 5v5.2c0 3.7-3.3 6.3-6.5 7.8-3.2-1.5-6.5-4.1-6.5-7.8V5Z" fill="#e7d4a0" stroke="#624e38" stroke-width="1.15"/><path d="m6.5 11 6.8-6M8.4 8.5l3.1 3.6m-5 .6 1.5 1.5" stroke="#775d3a" stroke-linecap="round" stroke-width="1.7"/></svg><b></b>';art.append(b)}if(b.querySelector('b').textContent!==label)b.querySelector('b').textContent=label;b.title=label;card.dataset.teamMember=team.live?'active':'saved'
 }
 function image(src){if(!cache.has(src))cache.set(src,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src}).catch(e=>{cache.delete(src);throw e}));return cache.get(src)}
@@ -59,7 +59,7 @@ function draw(now){raf=0;const jobs=[...live.values()].filter(p=>p.draw&&p.card.
 const observer=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting&&e.intersectionRatio>=.18)visible.add(e.target);else visible.delete(e.target)}reconcile()},{threshold:[0,.18,.5,1]});
 function scan(){
  scanTimer=0;const drawer=document.getElementById('drawer'),modal=document.querySelector('.ownedPetDetail[open]'),eligible=card=>!!(modal?.contains(card)||(!drawer?.hidden&&drawer?.contains(card)));const current=new Set([...document.querySelectorAll(selector),...document.querySelectorAll(windSelector),...[...document.querySelectorAll(waveSelector)].filter(waveForm)].filter(eligible));for(const card of observed)if(!current.has(card)){observer.unobserve(card);visible.delete(card);observed.delete(card);stop(card)}
- const badges=document.querySelectorAll('#drawer:not([hidden])[data-panel=codex] .roster .card[data-id],.ownedPetDetail[open] .petDetailCard');if(badges.length){const team=currentTeam();for(const b of badges)badge(b,team)}for(const card of current){if(!observed.has(card)){card.dataset.idleMode="still";observed.add(card);observer.observe(card)}}
+ const badges=document.querySelectorAll('#drawer:not([hidden])[data-panel=codex] .roster .card[data-id],.ownedPetDetail[open] .petDetailCard,.appearanceRoster .appearanceCard[data-appearance]');if(badges.length){const team=currentTeam();for(const b of badges)badge(b,team)}for(const card of current){if(!observed.has(card)){card.dataset.idleMode="still";observed.add(card);observer.observe(card)}}
  if(!current.size){if(!cacheRelease&&cache.size)cacheRelease=setTimeout(()=>{cacheRelease=0;if(!observed.size)cache.clear()},1000)}else if(cacheRelease){clearTimeout(cacheRelease);cacheRelease=0}
  reconcile()
 }

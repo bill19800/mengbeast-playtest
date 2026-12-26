@@ -8,6 +8,7 @@ Object.assign(manifest,{
  'journey/dream-panorama.webp':{target:'journey/dream-panorama.webp',direct:'assets/journey/dream-panorama.webp?v=91-continuous',bytes:285202}
 });
 Object.assign(manifest,{"mage25/ancient-tree.webp":{"bytes":27670,"target":"mage25/ancient-tree.webp"},"forms/25/spectral-tree.webp":{"bytes":50598,"target":"forms/25/spectral-tree.webp"},"flower27-bed.webp":{"bytes":20244,"target":"flower27-bed.webp"},"flower27-fruit.webp":{"bytes":7244,"target":"flower27-fruit.webp"}});
+Object.assign(manifest,{"support-pose-1.webp":{target:"support-pose-1.webp",direct:"assets/support-pose-1.webp?v=56",bytes:76618}});
 const memory=new Map(),pending=new Map();
 const clean=path=>String(path||'').split('?')[0].replace(/^\.\//,'').replace(/^assets\//,'').replace(/^mobile-bootstrap\//,'');
 function key(path){const x=clean(path);if(manifest[x])return x;const n=Object.keys(manifest).find(k=>manifest[k].target===x);if(n)return n;throw Error('Unknown compact asset: '+x)}
@@ -48,7 +49,7 @@ function pathsFor(region,ids=[]){
  if(id===26||id===29){let t=id===26?'root':'bark';a.push(t+'-portrait.webp',...['left','right','up','down'].map(x=>t+'-idle-'+x+'.webp'))}
  if([27,28,29,30].includes(id))a.push('p'+id+'.png');
  if(id===27)a.push('flower27-bed.webp','flower27-fruit.webp','p27-facing-left.webp','p27-facing-right.webp');
- if(id===28)a.push('leaf-wait-left.webp','leaf-wait-right.webp');
+ if(id===28)a.push('leaf-wait-left.webp','leaf-wait-right.webp');if(id===30)a.push('support-pose-1.webp');
  if(id===32)a.push('wave32/form-front.webp',...['left','right'].flatMap(x=>['wave32/form-'+x+'.webp','wave32/original-'+x+'.webp']));
  if(id===47)a.push('wind47/front-434.webp');
  }

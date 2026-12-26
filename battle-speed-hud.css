@@ -276,7 +276,7 @@ body.compactDeployRoster #panel #roster .hero.q-1{background:radial-gradient(ell
 body.compactDeployRoster #panel #roster .hero.q-2{background:radial-gradient(ellipse at 50% 43%,#f9f2ff 8%,#eadcf6 65%,#dcc9f1 100%);border-color:#b89bd8;box-shadow:inset 0 0 4px #fcf6ff,0 0 4px #bda3e075}
 body.compactDeployRoster #panel #roster .hero.q-3{background:radial-gradient(ellipse at 50% 38%,#fff8d6 2%,#ffe59c 41%,#eec365 84%,#dea73e 100%);border-color:#d79c2d;box-shadow:inset 0 0 7px #fff9d3,0 0 5px #e3b44f80;color:#6c4824}
 body.compactDeployRoster #panel #roster .hero:is(.q-3.sacred-transcended,.evolution-royal){background:radial-gradient(ellipse at 50% 18%,#d9857b 0%,#ae3e43 24%,#8b2735 49%,#741e2c 75%,#571923 100%);border-color:#d7a14c;box-shadow:inset 0 0 6px #ffe1a8a0,0 0 4px #8b293c70,0 0 6px #d49b5590}
-body.compactDeployRoster #panel #roster .hero.q-3 .heroQualityFx{display:block;position:absolute;inset:-10%;z-index:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 42%,#fff9cbaf 0deg,transparent 14deg,transparent 29deg,#ffd97960 38deg,transparent 45deg);mask-image:radial-gradient(ellipse at 50% 42%,#000 24%,#0009 56%,transparent 83%);animation:rosterQualityRays 10s linear infinite;opacity:.85}
+body.compactDeployRoster #panel #roster .hero:is(.q-3,.evolution-royal) .heroQualityFx{display:block;position:absolute;inset:-10%;z-index:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 42%,#fff9cbaf 0deg,transparent 14deg,transparent 29deg,#ffd97960 38deg,transparent 45deg);mask-image:radial-gradient(ellipse at 50% 42%,#000 24%,#0009 56%,transparent 83%);animation:rosterQualityRays 10s linear infinite;opacity:.85}
 body.compactDeployRoster #panel #roster .hero:is(.sacred-transcended,.evolution-royal) .heroQualityFx{background:repeating-conic-gradient(from 0deg at 50% 42%,#fff0b3e0 0deg,transparent 10deg,transparent 29deg,#db755879 35deg,#f3c0808a 39deg,transparent 45deg);opacity:.65}
 @keyframes rosterQualityRays{to{transform:rotate(1turn)}}
 body.compactDeployRoster #roster .hero img{position:relative;z-index:1}
@@ -287,9 +287,9 @@ body.compactDeployRoster #roster .hero.q-3 .heroPower{color:#76501c;text-shadow:
 body.compactDeployRoster #roster .hero:is(.sacred-transcended,.evolution-royal) .heroPower{color:#fff2d5;text-shadow:0 1px 1px #491d24,0 0 3px #461a26}
 body.compactDeployRoster #panel #roster .hero.on{outline:2px solid #fff7cd;outline-offset:-3px;box-shadow:inset 0 0 5px #fff2b8,0 0 5px #ffeb97}
 body.compactDeployRoster #panel #roster .hero:is(.q-3.sacred-transcended,.evolution-royal).on{outline-color:#ffe0a5;box-shadow:inset 0 0 7px #ffe3ab,0 0 7px #e6a961}
-body.compactDeployRoster #roster .hero.q-3::before,body.compactDeployRoster #roster .hero.q-3::after{z-index:2;font-size:9px}
+body.compactDeployRoster #roster .hero:is(.q-3,.evolution-royal)::before,body.compactDeployRoster #roster .hero:is(.q-3,.evolution-royal)::after{z-index:2;font-size:9px}
 body.compactDeployRoster #roster .hero:is(.sacred-transcended,.evolution-royal)::before,body.compactDeployRoster #roster .hero:is(.sacred-transcended,.evolution-royal)::after{color:#fff0b5;text-shadow:0 0 3px #eea758,0 0 4px #8e3429}
-@media(prefers-reduced-motion:reduce){body.compactDeployRoster #panel #roster .hero .heroQualityFx,body.compactDeployRoster #panel #roster .hero.q-3::before,body.compactDeployRoster #panel #roster .hero.q-3::after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){body.compactDeployRoster #panel #roster .hero .heroQualityFx,body.compactDeployRoster #panel #roster .hero:is(.q-3,.evolution-royal)::before,body.compactDeployRoster #panel #roster .hero:is(.q-3,.evolution-royal)::after{animation:none!important}}
 
 /* One large portrait replaces the old two stacked small cards, with identical total strip height. */
 body.compactDeployRoster #roster{grid-template-rows:113px;grid-auto-flow:column;grid-auto-columns:108px;gap:6px}
@@ -298,7 +298,7 @@ body.compactDeployRoster #panel #roster .hero img{max-height:calc(100% - 22px);m
 body.compactDeployRoster #roster .heroPower{font-size:19px;line-height:1.08;bottom:3px;font-weight:900}
 body.compactDeployRoster #roster .heroTeamGlyph{width:23px;height:23px;right:3px;top:3px}
 body.compactDeployRoster #roster .heroTeamGlyph svg{width:17px;height:17px}
-body.compactDeployRoster #roster .hero.q-3::before,body.compactDeployRoster #roster .hero.q-3::after{font-size:13px}
+body.compactDeployRoster #roster .hero:is(.q-3,.evolution-royal)::before,body.compactDeployRoster #roster .hero:is(.q-3,.evolution-royal)::after{font-size:13px}
 @media(max-height:650px){
  body.compactDeployRoster #roster{grid-template-rows:101px;grid-auto-columns:98px}
  body.compactDeployRoster #panel #roster .hero{height:101px}
@@ -309,3 +309,17 @@ body[data-phase=run][data-city-host=true] #returnCity{display:grid!important}
 
 /* user-105-no-redundant-result-city: keep arena return and main navigation available */
 #modal .battleResultActions #resultCity{display:none!important}
+
+/* L124 selected individual always first; show deployed pill without resizing cards. */
+body.compactDeployRoster #roster .hero:not(.reserve) .heroTeamGlyph{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:auto;min-width:23px;height:20px;padding:1px 4px 1px 2px;right:3px;top:3px;border-radius:11px;background:linear-gradient(150deg,#a2bf75,#467345);box-shadow:0 1px 3px #324c3790;color:#fff9db;font:800 10px/1 sans-serif;white-space:nowrap;z-index:5}
+body.compactDeployRoster #roster .hero .heroTeamGlyph svg{width:13px;height:13px;flex:none}
+body.compactDeployRoster #roster .hero .heroDeployedWord{display:block;font:inherit;color:inherit;position:static;padding:0;margin:0;background:none;max-width:none;text-shadow:0 1px 1px #375232}
+
+/* L125 owned, genuinely not-yet-playable pets remain visible and non-selectable. */
+body.compactDeployRoster #panel #roster .hero.heroUnavailable{opacity:.83!important;cursor:not-allowed;filter:none;touch-action:pan-x}
+body.compactDeployRoster #roster .heroUnavailable .heroPower{font-size:14px!important;color:#604f3d;line-height:1.15;text-shadow:0 1px 1px #fff6d0}
+body.compactDeployRoster #roster .heroUnavailable .heroLockedFlag{position:absolute;right:3px;top:3px;z-index:5;max-width:95%;font:800 10px/1.15 sans-serif;padding:3px 4px;color:#fff8de;background:linear-gradient(#917d67,#665848);border:1px solid #e7d8b5;border-radius:9px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 1px #40362d}
+
+/* L125: same-size adjacent water and day/night controls; no clock or navigation movement. */
+#arena #sceneToggle{right:9px;top:calc(env(safe-area-inset-top,0px) + 48px);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;font-size:18px;line-height:1;box-sizing:border-box;touch-action:manipulation}
+body[data-region=water] #arena #waterMotionBattleToggle{right:59px;top:calc(env(safe-area-inset-top,0px) + 48px);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;font-size:18px;line-height:1;box-sizing:border-box}
