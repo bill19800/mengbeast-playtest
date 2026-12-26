@@ -30,7 +30,7 @@ async function fetchBlob(path,opts={}){
  if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k});arm()}b=new Blob(parts,{type:'image/webp'})}
  else {b=await r.blob();received=b.size;notify({loaded:received,total:m.bytes,path:k})}
  if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
- memory.set(k,b);if(c)await waitBound(c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}})),3000);
+ memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')await waitBound(c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}})),3000);
  notify({loaded:b.size,total:m.bytes,path:k});return b;
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
 }

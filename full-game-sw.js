@@ -1,0 +1,40 @@
+/* Full game resources: exact verified release cache, no player data. */
+'use strict';
+const VERSION='119-full-download-v1',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
+const base=new URL(self.registration.scope),manifestURL=new URL('full-game-manifest.json',base).href;
+const own=base.pathname==='/mengbeast-playtest/'&&(base.hostname==='bill19800.github.io'||base.hostname==='127.0.0.1'||base.hostname==='localhost');
+const clientsMode=new Map();let manifestPromise;
+const safe=p=>typeof p==='string'&&p.length>0&&!p.startsWith('/')&&!/[\\?#]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
+const fileURL=p=>new URL(p.split('/').map(encodeURIComponent).join('/'),base).href;
+const contentURL=h=>new URL('__full_game_content__/'+h,base).href;
+const proofURL=p=>new URL('__full_game_verified__/'+encodeURIComponent(p),base).href;
+const modeURL=id=>new URL('__full_game_client__/'+encodeURIComponent(id),base).href;
+const liteURL=p=>new URL(p+'?v=118-bootstrap-v1',base).href;
+function validate(m){if(!m||m.version!==VERSION||!m.files||Array.isArray(m.files))throw Error('Manifest version mismatch');const entries=Object.entries(m.files);let bytes=0;for(const [p,f] of entries){if(!safe(p)||!Number.isSafeInteger(f?.size)||f.size<0||!/^[a-f0-9]{64}$/i.test(f.sha256||''))throw Error('Invalid manifest entry');bytes+=f.size}if(entries.length!==m.totalFiles||bytes!==m.totalBytes)throw Error('Manifest totals mismatch');return m}
+async function manifest(force=false){if(!own)throw Error('Scope not allowed');if(manifestPromise&&!force)return manifestPromise;manifestPromise=(async()=>{const c=await caches.open(CACHE);if(!force){const old=await c.match(manifestURL);if(old)return validate(await old.json())}const r=await fetch(manifestURL,{cache:'no-store'});if(!r.ok)throw Error('Manifest HTTP '+r.status);const m=validate(await r.clone().json());await c.put(manifestURL,r);return m})();try{return await manifestPromise}catch(e){manifestPromise=null;throw e}}
+async function digest(buffer){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function mode(id,yes){if(!id)return;clientsMode.set(id,yes);try{await(await caches.open(CACHE)).put(modeURL(id),new Response(yes?'yes':'no'))}catch{}}
+async function allowed(id){if(!id)return false;if(clientsMode.has(id))return clientsMode.get(id);try{const r=await(await caches.open(CACHE)).match(modeURL(id));if(r){const yes=(await r.text())==='yes';clientsMode.set(id,yes);return yes}}catch{}return false}
+async function lookup(path,f){try{const c=await caches.open(CACHE),proof=await c.match(proofURL(path));if(!proof)return null;const p=await proof.json();if(p.size!==f.size||p.sha256!==f.sha256||!['full','lite','content'].includes(p.store))return null;const r=p.store==='lite'?await(await caches.open(LITE)).match(liteURL(path)):p.store==='content'?await(await caches.open(CONTENT)).match(contentURL(f.sha256)):await c.match(fileURL(path));if(!r||!r.ok)return null;const n=r.headers.get('content-length');if(n!==null&&Number(n)!==f.size)return null;return r}catch{return null}}
+function network(req,timeout=0){if(!timeout)return fetch(req);const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),timeout);return fetch(req,{signal:ac.signal}).finally(()=>clearTimeout(timer))}
+function unavailable(){return new Response('Resource unavailable offline',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
+async function serve(req,cached,f){const baseHeaders=new Headers(cached.headers);baseHeaders.set('X-Mengbeast-Full-Cache','1');if(req.method==='HEAD')return new Response(null,{status:200,headers:baseHeaders});const range=req.headers.get('range');if(!range)return new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers:baseHeaders});if(req.headers.get('if-range'))return network(req).catch(()=>unavailable());const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return network(req).catch(()=>new Response(null,{status:416,headers:{'Content-Range':'bytes */'+f.size}}));let a,b;if(m[1]){a=Number(m[1]);b=m[2]?Math.min(Number(m[2]),f.size-1):f.size-1}else{a=Math.max(0,f.size-Number(m[2]));b=f.size-1}if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<0||a>b||a>=f.size)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+f.size,'Accept-Ranges':'bytes'}});const blob=await cached.blob();if(blob.size!==f.size)return network(req).catch(()=>unavailable());const headers=new Headers(baseHeaders);headers.delete('content-encoding');headers.set('Content-Range','bytes '+a+'-'+b+'/'+f.size);headers.set('Content-Length',String(b-a+1));headers.set('Accept-Ranges','bytes');return new Response(blob.slice(a,b+1,headers.get('content-type')||''),{status:206,statusText:'Partial Content',headers})}
+self.addEventListener('install',e=>{if(!own)return;e.waitUntil(manifest(true).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{if(!own)return;e.waitUntil((async()=>{await self.clients.claim()})())});
+async function releaseMatches(){try{const r=await network(new Request(new URL('full-game-version.json',base).href,{cache:'no-store'}),3500);if(!r.ok)return true;return (await r.json()).version===VERSION}catch{return true}}
+async function verifyClient(client){if(!client?.id||!client.url||await allowed(client.id))return;try{const u=new URL(client.url);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;let p=decodeURIComponent(u.pathname.slice(base.pathname.length))||'index.html';const f=(await manifest()).files[p];if(!f||!p.endsWith('.html')||!await releaseMatches())return;const r=await network(new Request(fileURL(p),{cache:'no-store'}),7000);if(!r.ok)return;const b=await r.arrayBuffer();await mode(client.id,b.byteLength===f.size&&await digest(b)===f.sha256)}catch{}}
+self.addEventListener('message',e=>{if(!own||e.data?.type!=='FULL_GAME_WHO')return;e.waitUntil((async()=>{if(e.source?.id&&e.data.version===VERSION)await verifyClient(e.source);e.ports[0]?.postMessage({version:VERSION,scope:base.href,enabled:await allowed(e.source?.id)})})())});
+self.addEventListener('fetch',e=>{
+ if(!own||!['GET','HEAD'].includes(e.request.method))return;const u=new URL(e.request.url);if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;let path;try{path=decodeURIComponent(u.pathname.slice(base.pathname.length));if(!path||path.endsWith('/'))path+='index.html'}catch{return}if(!safe(path)||path.startsWith('__full_game_'))return;
+ // The manifest is immutable for this worker; future code must register a new version.
+ if(path==='full-game-manifest.json'){e.respondWith(network(e.request,3500).catch(async()=>await(await caches.open(CACHE)).match(manifestURL)||unavailable()));return}
+ e.respondWith((async()=>{
+  let m;try{m=await manifest()}catch{return network(e.request).catch(()=>unavailable())}const f=m.files[path];if(!f)return network(e.request).catch(()=>unavailable());
+  const nav=e.request.mode==='navigate',asset=path.startsWith('assets/'),id=e.resultingClientId||e.clientId;
+  const permit=await allowed(e.clientId);const hit=await lookup(path,f);
+  if(asset&&permit&&hit)return serve(e.request,hit,f);
+  if(!nav&&asset&&!permit)return network(e.request).catch(()=>unavailable());
+  try{const r=await network(e.request,hit?4500:0);if(nav&&r.ok){let same=false;try{const buffer=await r.clone().arrayBuffer();same=buffer.byteLength===f.size&&await digest(buffer)===f.sha256&&await releaseMatches()}catch{}await mode(id,same)}else if(!asset&&permit&&r.ok&&e.request.method==='GET'){try{const buffer=await r.clone().arrayBuffer();if(buffer.byteLength!==f.size||await digest(buffer)!==f.sha256)await mode(e.clientId,false)}catch{}}return r}
+  catch{if(hit&&(nav||permit)){if(nav)await mode(id,true);return serve(e.request,hit,f)}return unavailable()}
+ })().catch(()=>network(e.request).catch(()=>unavailable())));
+});
