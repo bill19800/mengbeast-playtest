@@ -1,7 +1,7 @@
 /* User-initiated full resource download. No automatic download or save access. */
 (function(g){'use strict';
-const VERSION='127-standard-v1',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
-const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L127.json',base).href;
+const VERSION='128-level-corrected-v1',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
+const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L128.json',base).href;
 const own=base.pathname==='/mengbeast-playtest/'&&(base.hostname==='bill19800.github.io'||base.hostname==='127.0.0.1'||base.hostname==='localhost');
 const safe=p=>typeof p==='string'&&p.length>0&&!p.startsWith('/')&&!/[\\?#]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
 const fileURL=p=>new URL(p.split('/').map(encodeURIComponent).join('/'),base).href;
