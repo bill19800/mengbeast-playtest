@@ -1,8 +1,0 @@
-
-/* Local art repair only; original 1402×1122 city stays underneath. */
-#cityStationPatch{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:block}
-#places .bookTasks{left:60.057%;top:24.153%;width:6.28%;height:10.34%;min-width:44px;min-height:44px;z-index:6;transform:translate(-50%,-50%)}
-#places #bookTasks .newNoticePearl{right:13%;top:12%;z-index:20}
-.explorePreparing{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:14px 5px}
-.explorePreparing .exploreCompassGlyph{position:relative;width:70px;height:70px;border-radius:50%;border:4px double #b38b45;background:radial-gradient(circle at 35% 25%,#fff4c7,#ecd19b,#c29251);box-shadow:0 3px 8px #9575488c;display:grid;place-items:center}
-.exploreCompassGlyph svg{width:57px;height:57px}.explorePreparing strong{font-size:18px;color:#55683c}.explorePreparing p{font-size:14px;color:#766549;margin:0}
