@@ -307,30 +307,30 @@ const JOURNEY_REGIONS=['water','forest'],JOURNEY_DIFFICULTIES=['easy','hard','he
 const modeInt=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0?Math.min(max,n):0;
 function normalizeJourneyModes(d,x){
  const total=journeyTotal(d),raw=x?.journeyModes,progress={forest:{easy:0,hard:0,hell:0},water:{easy:0,hard:0,hell:0}};
- let revision=0,historicalEasyPractice=0,active;
+ let revision=0,historicalEasyPractice=0,active,restart=raw?.easyRestartL130===true,prior=restart?raw?.restartUnlocks||{}:{};
  if(raw?.version===1||raw?.version===2){
   // v1 stored old theme names; preserve each chapter slot, including all difficulties.
   const oldOrder=raw.version===1,oldKey=r=>oldOrder?(r==='water'?'forest':'water'):r;
   revision=Math.min(Number.MAX_SAFE_INTEGER,modeInt(raw.revision)+(oldOrder?1:0));historicalEasyPractice=modeInt(raw.historicalEasyPractice);
   for(const r of JOURNEY_REGIONS)for(const k of JOURNEY_DIFFICULTIES)progress[r][k]=modeInt(raw.progress?.[oldKey(r)]?.[k],200);
-  for(const r of JOURNEY_REGIONS){if(progress[r].easy<200)progress[r].hard=0;if(progress[r].hard<200)progress[r].hell=0}
-  if(progress.water.easy<200)for(const k of JOURNEY_DIFFICULTIES)progress.forest[k]=0;
+  if(!restart)for(const r of JOURNEY_REGIONS){if(progress[r].easy<200)progress[r].hard=0;if(progress[r].hard<200)progress[r].hell=0}
+  if(!restart&&progress.water.easy<200)for(const k of JOURNEY_DIFFICULTIES)progress.forest[k]=0;
   active=raw.active&&{region:!JOURNEY_REGIONS.includes(raw.active.region)?null:oldKey(raw.active.region),difficulty:raw.active.difficulty};
  }else{
   progress.water.easy=Math.min(200,total);progress.forest.easy=Math.max(0,Math.min(200,total-200));historicalEasyPractice=Math.max(0,total-400);
  }
- const unlocked=(r,k)=>JOURNEY_REGIONS.includes(r)&&JOURNEY_DIFFICULTIES.includes(k)&&(r==='water'||progress.water.easy===200)&&(k==='easy'||(k==='hard'?progress[r].easy===200:progress[r].hard===200));
+ const unlocked=(r,k)=>JOURNEY_REGIONS.includes(r)&&JOURNEY_DIFFICULTIES.includes(k)&&(r==='water'||progress.water.easy===200||prior.forest===true)&&(k==='easy'||(k==='hard'?progress[r].easy===200||(r==='water'&&prior.waterHard===true):progress[r].hard===200||(r==='water'&&prior.waterHell===true)));
  if(!unlocked(active?.region,active?.difficulty))active={region:progress.water.easy===200?'forest':'water',difficulty:'easy'};
  const sum=JOURNEY_REGIONS.reduce((n,r)=>n+JOURNEY_DIFFICULTIES.reduce((m,k)=>m+progress[r][k],0),0);
  d.journeyClearedTotal=Math.max(total,Math.min(Number.MAX_SAFE_INTEGER,sum+historicalEasyPractice));
- d.journeyModes={version:2,revision,active:{region:active.region,difficulty:active.difficulty},progress,historicalEasyPractice};
+ d.journeyModes={version:2,revision,active:{region:active.region,difficulty:active.difficulty},progress,historicalEasyPractice,...(restart?{easyRestartL130:true,restartUnlocks:{forest:prior.forest===true,waterHard:prior.waterHard===true,waterHell:prior.waterHell===true}}:{})};
  d.stageCleared=progress[active.region][active.difficulty]%20;return d.journeyModes
 }
 function journeyModeState(d){return d.journeyModes?.version===2?d.journeyModes:normalizeJourneyModes(d,d)}
 function journeyMode(d){return {...journeyModeState(d).active}}
 function journeyProgress(d,region,difficulty){return journeyModeState(d).progress?.[region]?.[difficulty]??0}
 function journeyModeUnlocked(d,region,difficulty){
- const m=journeyModeState(d);return JOURNEY_REGIONS.includes(region)&&JOURNEY_DIFFICULTIES.includes(difficulty)&&(region==='water'||m.progress.water.easy===200)&&(difficulty==='easy'||(difficulty==='hard'?m.progress[region].easy===200:m.progress[region].hard===200))
+ const m=journeyModeState(d);return JOURNEY_REGIONS.includes(region)&&JOURNEY_DIFFICULTIES.includes(difficulty)&&(region==='water'||m.progress.water.easy===200||m.restartUnlocks?.forest===true)&&(difficulty==='easy'||(difficulty==='hard'?m.progress[region].easy===200||(region==='water'&&m.restartUnlocks?.waterHard===true):m.progress[region].hard===200||(region==='water'&&m.restartUnlocks?.waterHell===true)))
 }
 function selectJourneyMode(d,region,difficulty){
  if(!journeyModeUnlocked(d,region,difficulty))return false;const m=journeyModeState(d);
@@ -781,14 +781,31 @@ function standardCommit(storage,d,latest){const m=standardMarker(latest.standard
 }
 
 const PET_ARCHIVE='mengbeast-pet-individuals-v1';
+// One-time owner-approved chapter 1 Easy restart; preserve all other slots and lifetime wins.
+const EASY_RESTART_KEY='mengbeast-water-easy-restart-L130-v1';
+function easyRestartRecord(storage,d){storage.setItem(EASY_RESTART_KEY,JSON.stringify({m:d.journeyModes,total:journeyTotal(d),formRevision:formNumber(d.formQuestRevision)}))}
+function easyRestartOnLoad(storage,key,d,x,skip){
+ if(skip||!x||x.v!==VERSION||d.birth?.status!=='complete')return d;
+ let saved;try{saved=JSON.parse(storage.getItem(EASY_RESTART_KEY)||"null")}catch{}const m=journeyModeState(d);
+ if(saved?.m?.easyRestartL130===true){
+  if(!m.easyRestartL130||m.revision<saved.m.revision||(!x.journeyModes?.easyRestartL130)){
+   d.journeyModes=JSON.parse(JSON.stringify(saved.m));d.journeyClearedTotal=Math.max(journeyTotal(d),saved.total);d.formQuestRevision=Math.max(formNumber(d.formQuestRevision),saved.formRevision);d.stageCleared=journeyProgress(d,d.journeyModes.active.region,d.journeyModes.active.difficulty)%20;
+  }else return d;
+ }else if(!m.easyRestartL130){
+  m.restartUnlocks={forest:journeyModeUnlocked(d,'forest','easy'),waterHard:journeyModeUnlocked(d,'water','hard'),waterHell:journeyModeUnlocked(d,'water','hell')};
+  m.easyRestartL130=true;m.progress.water.easy=0;m.active={region:'water',difficulty:'easy'};m.revision++;d.stageCleared=0;formBump(d);easyRestartRecord(storage,d);
+ }else {easyRestartRecord(storage,d);return d}
+ if(d.standardRoster)standardCommit(storage,d,d);
+ storage.setItem(key,JSON.stringify(d));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));return d
+}
 function loadPersisted(storage,key='mengbeast-city-v2-state',skipLevelReset=false){
  let x;try{x=JSON.parse(storage.getItem(key)||'null')}catch{}
  const cp=standardCheckpoint(storage);if(cp&&x?.v===VERSION)x=standardRestore(storage,key,x,cp,skipLevelReset);
  let d=normalize(x);try{const side=JSON.parse(storage.getItem(PET_ARCHIVE)||'null');if(!cp&&side&&x&&x.v===VERSION){const merged={...(d.petIndividuals||{})};for(const [k,a] of Object.entries(side))if(!(resetTarget(d,k)&&merged[k])&&(!merged[k]||(a.rev||0)>(merged[k].rev||0)))merged[k]=a;normalizeIndividuals(d,{...d,petIndividuals:merged})}}catch{}try{const a=JSON.parse(storage.getItem(JOURNEY_MODE_ARCHIVE)||"null"),legacy=JSON.parse(storage.getItem(LEGACY_JOURNEY_MODE_ARCHIVE)||"null");if(!cp&&x&&x.v===VERSION){if(a?.version===2&&Number.isSafeInteger(a.revision)&&(x.journeyModes?.version!==2||a.revision>journeyModeState(d).revision))normalizeJourneyModes(d,{journeyModes:a});else if(!a&&x.journeyModes?.version!==2&&legacy?.version===1&&Number.isSafeInteger(legacy.revision)&&legacy.revision+1>journeyModeState(d).revision)normalizeJourneyModes(d,{journeyModes:legacy})}}catch{}try{if(x&&x.v===VERSION&&storage.getItem(WECHAT_COIN_GIFT_KEY)==="1")d.wechatCoinGiftL114=true}catch{}if(!cp&&!d.standardRoster&&STANDARD_TEMPLATE&&!skipLevelReset&&x?.v===VERSION&&d.birth?.status==='complete')d=startStandardRoster(storage,key,d,x,standardPayload());
- if(!d.standardRoster)d=reconcileOwnedReset(storage,key,d,x,skipLevelReset);else if(!skipLevelReset){d=applyL128Correction(storage,key,d);storage.setItem(WECHAT_COIN_GIFT_KEY,'1');storage.setItem('mengbeast-holiday-gift-20261225-v1','1');standardTeamCleanup(storage,d)}return rememberFormBaseline(rememberIdleBaseline(d));
+ if(!d.standardRoster)d=reconcileOwnedReset(storage,key,d,x,skipLevelReset);else if(!skipLevelReset){d=applyL128Correction(storage,key,d);storage.setItem(WECHAT_COIN_GIFT_KEY,'1');storage.setItem('mengbeast-holiday-gift-20261225-v1','1');standardTeamCleanup(storage,d)}d=easyRestartOnLoad(storage,key,d,x,typeof skipLevelReset!=="undefined"&&skipLevelReset);return rememberFormBaseline(rememberIdleBaseline(d));
 }
 function persist(storage,key,d){
- const latest=loadPersisted(storage,key);standardGuard(d,latest);guardOwnedResetWrite(d,latest);const hasSave=!!storage.getItem(key),idleMerged=hasSave?preserveNewerIdle(d,latest):null;
+ const latest=loadPersisted(storage,key);if(latest.journeyModes?.easyRestartL130&&!d.journeyModes?.easyRestartL130)throw Object.assign(Error("Chapter restart applied; reload"),{code:"JOURNEY_STALE"});standardGuard(d,latest);guardOwnedResetWrite(d,latest);const hasSave=!!storage.getItem(key),idleMerged=hasSave?preserveNewerIdle(d,latest):null;
  if(hasSave){
   preserveNewerForms(d,latest,idleMerged);
   if(!(latest.birth?.status==="pending"&&d.birth?.status==="revealed"&&d.birth?.mode==="new"))d.owned=[...new Set([...d.owned,...latest.owned])];d.petIndividuals ||= {};
@@ -804,7 +821,7 @@ function persist(storage,key,d){
  for(const id of d.owned||[])if(isFixedLegendary(id))d.qualities[id]='legendary';for(const a of Object.values(d.petIndividuals||{}))if(isFixedLegendary(a.species))a.quality='legendary';
  applyMergedIdlePetXP(d,idleMerged,latest);d.petVersion=1;d.appearanceInstance=appearanceKey(d);
  d.wechatCoinGiftL114=d.wechatCoinGiftL114===true||latest.wechatCoinGiftL114===true;
- const levelResetCommit=d.standardRoster?null:prepareOwnedResetCommit(storage,d,latest);journeyModeState(d);standardCommit(storage,d,latest);storage.setItem(key,JSON.stringify(d));if(d.wechatCoinGiftL114)storage.setItem(WECHAT_COIN_GIFT_KEY,"1");storage.setItem(PET_ARCHIVE,JSON.stringify(d.petIndividuals||{}));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));finishOwnedResetCommit(storage,levelResetCommit);
+ const levelResetCommit=d.standardRoster?null:prepareOwnedResetCommit(storage,d,latest);journeyModeState(d);standardCommit(storage,d,latest);storage.setItem(key,JSON.stringify(d));if(d.wechatCoinGiftL114)storage.setItem(WECHAT_COIN_GIFT_KEY,"1");storage.setItem(PET_ARCHIVE,JSON.stringify(d.petIndividuals||{}));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));if(d.journeyModes?.easyRestartL130)easyRestartRecord(storage,d);(storage,levelResetCommit);
  Object.defineProperty(d,'_petBaseline',{value:JSON.stringify([d.qualities,d.builds,d.forms,d.formBreakthroughs,d.appearance,d.appearanceInstance]),writable:true,configurable:true,enumerable:false});rememberIdleBaseline(d);rememberFormBaseline(d);
 }
 
