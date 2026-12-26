@@ -17,7 +17,7 @@ const world=document.getElementById('world'),view=document.getElementById('view'
 const W=1402,H=1122,asset='assets/city-motion/',clock=createDragonClock(performance.now()),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const layer=document.createElement('div');layer.id='cityMotionLayer';layer.setAttribute('aria-hidden','true');world.insertBefore(layer,document.getElementById('nightShade'));
 function rect(el,r){el.style.left=(r[0]/W*100)+'%';el.style.top=(r[1]/H*100)+'%';el.style.width=(r[2]/W*100)+'%';el.style.height=(r[3]/H*100)+'%'}
-function sprite(id,r,src){const im=document.createElement('img');im.id=id;im.className='city-motion-sprite';im.alt='';im.draggable=false;im.decoding='async';rect(im,r);if(src)im.src=asset+src+'?v=69';layer.append(im);return im}
+function sprite(id,r,src){const im=document.createElement('img');im.id=id;im.className='city-motion-sprite';im.alt='';im.draggable=false;im.decoding='async';rect(im,r);if(src)im.dataset.deferredSrc=asset+src+'?v=69';layer.append(im);return im}
 const restDay=[456,361,92,49],restNight=[456,364.5,92,45.5],rest=sprite('spiritDragonRest',restDay,'dragon-day-rest.png'),flight=sprite('spiritDragonFlight',[386,310,225,122.34]);flight.hidden=true;
 const saint=sprite('spiritSaint',[497.418,447.093,72.115,59.011],'saint-idle-30fps.webp');
 const fox=sprite('spiritFox',[468.933,486.313,136.298,109.746],'fox-4direction-run-jump-rest.webp');
@@ -25,13 +25,16 @@ const maple=sprite('spiritMaple',[386,441.336,90.865,120.901],'pink-maple-fallin
 const leaf=sprite('eggRoofSprout',[104,583,211,114],'roof-leaf-wind.webp');
 const flightPath=asset+'dragon-rig-30fps.webp?v=69';let flightBlob=null,loading=null,url=null,visual='day-rest',generation=0;
 function preload(){if(flightBlob)return Promise.resolve(flightBlob);if(!loading)loading=fetch(flightPath).then(r=>{if(!r.ok)throw Error('dragon asset '+r.status);return r.blob()}).then(b=>flightBlob=b).catch(()=>null).finally(()=>loading=null);return loading}
-if('requestIdleCallback'in g)g.requestIdleCallback(preload,{timeout:5000});else setTimeout(preload,1300);
+// No speculative dragon flight download before the city land has loaded.
 function cancelFlight(){generation++;flight.hidden=true;flight.classList.remove('flying');flight.removeAttribute('src');if(url){URL.revokeObjectURL(url);url=null}}
 function showRest(night){cancelFlight();rect(rest,night?restNight:restDay);rest.src=asset+(night?'dragon-night-sleep.png':'dragon-day-rest.png')+'?v=69';rest.hidden=false;rest.classList.toggle('sleeping',night);rest.classList.remove('taking-off')}
 async function showFlight(){const token=++generation;rest.classList.add('taking-off');const blob=await preload();if(token!==generation||visual!=='flight')return;if(url)URL.revokeObjectURL(url);url=blob?URL.createObjectURL(blob):null;flight.src=url||flightPath;flight.hidden=false;flight.classList.add('flying');rest.hidden=true;rest.classList.remove('taking-off')}
+let baseReady=false,overlayIndex=0,overlayTimer=0;const overlaySprites=[saint,leaf,fox,maple];
+function queueOverlay(){if(overlayTimer||overlayIndex>=overlaySprites.length||!baseReady||!sceneActive())return;overlayTimer=setTimeout(()=>{overlayTimer=0;if(!sceneActive())return;while(overlayIndex<overlaySprites.length){const im=overlaySprites[overlayIndex++];if(im===maple&&world.classList.contains('night'))continue;if(!im.getAttribute('src'))im.src=im.dataset.deferredSrc;break}if(overlayIndex<overlaySprites.length)queueOverlay()},180)}
+const land=document.getElementById('land');function baseLoaded(){if(baseReady)return;baseReady=true;sync();queueOverlay()}
 let active=true;const sceneActive=()=>!document.hidden&&(g.BattleNav?.isCityOpen()||!g.Journey?.isFighting()&&document.body.dataset.journey!=='open');
-function sync(){const now=performance.now(),night=world.classList.contains('night');active=sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;const m=clock.tick(now,night,active&&!reduce.matches);world.dataset.dragonMode=m;world.dataset.dragonNextFlight=String(Math.round(clock.snapshot().next));if(m!==visual){visual=m;if(m==='flight'){showFlight()}else showRest(m==='night-sleep')}}
-new MutationObserver(sync).observe(world,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',sync);reduce.addEventListener?.('change',sync);setInterval(sync,200);sync();
+function sync(){const now=performance.now(),night=world.classList.contains('night');active=baseReady&&sceneActive();layer.style.visibility=active?'visible':'hidden';maple.hidden=night;if(active){if(!rest.getAttribute('src'))showRest(night);if(!night&&overlayIndex===overlaySprites.length&&!maple.getAttribute('src'))maple.src=maple.dataset.deferredSrc;queueOverlay()}const m=clock.tick(now,night,active&&!reduce.matches);world.dataset.dragonMode=m;world.dataset.dragonNextFlight=String(Math.round(clock.snapshot().next));if(m!==visual){visual=m;if(m==='flight'){showFlight()}else showRest(m==='night-sleep')}}
+new MutationObserver(sync).observe(world,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',sync);reduce.addEventListener?.('change',sync);setInterval(sync,200);if(land?.complete&&land.naturalWidth)baseLoaded();else{land?.addEventListener('load',baseLoaded,{once:true});land?.addEventListener('error',baseLoaded,{once:true})}sync();
 // Separate lightweight canvas: occasional pink maple leaves travel downwind from trees around city.
 const fall=document.createElement('canvas');fall.id='cityMapleAmbient';fall.width=701;fall.height=561;layer.append(fall);const c=fall.getContext('2d');
 const points=[[122,45],[363,67],[1245,48],[45,369],[44,566],[339,689],[1360,380],[1310,600],[1330,942],[70,1050],[770,864],[960,643]];
@@ -51,11 +54,11 @@ const words={
 };
 const gw=()=>words[lang()]||words.zh,sd=()=>typeof data!=='undefined'?data:null,guardianGame=()=>g.CityState;
 const dlg=document.createElement('dialog');dlg.id='spiritShopDialog';dlg.setAttribute('aria-labelledby','spiritShopTitle');
-dlg.innerHTML='<header class="guardian-head"><img src="'+asset+'saint-idle-30fps.webp" alt=""><div><h2 id="spiritShopTitle"></h2><p id="spiritShopText"></p></div><button type="button" id="guardianCloseX" aria-label="Close">×</button></header><div id="guardianWallet"></div><div id="guardianGrid"></div><section id="guardianDetail" hidden><button type="button" id="guardianBack"></button><div id="guardianArt" tabindex="0" role="group"><img id="guardianArtImage" alt="" draggable="false"></div><h3 id="guardianName"></h3><div id="guardianTribe"></div><div id="guardianActions"><button id="guardianAnimate" type="button"></button><b id="guardianOwned"></b><button id="guardianBuy" type="button"></button></div></section><div id="guardianMessage" role="status"></div><button id="spiritShopClose" type="button"></button>';
+dlg.innerHTML='<header class="guardian-head"><img alt=""><div><h2 id="spiritShopTitle"></h2><p id="spiritShopText"></p></div><button type="button" id="guardianCloseX" aria-label="Close">×</button></header><div id="guardianWallet"></div><div id="guardianGrid"></div><section id="guardianDetail" hidden><button type="button" id="guardianBack"></button><div id="guardianArt" tabindex="0" role="group"><img id="guardianArtImage" alt="" draggable="false"></div><h3 id="guardianName"></h3><div id="guardianTribe"></div><div id="guardianActions"><button id="guardianAnimate" type="button"></button><b id="guardianOwned"></b><button id="guardianBuy" type="button"></button></div></section><div id="guardianMessage" role="status"></div><button id="spiritShopClose" type="button"></button>';
 document.body.append(dlg);
 const sq=id=>document.getElementById(id),st=(id,value)=>{sq(id).textContent=value},angles=['front','right','back','left'];
 let guardianSelected=null,guardianAngle='front',guardianMotion=false,guardianBag=false,guardianDrag=null;
-const guardianArt=(id,file)=>'assets/guardians/'+id+'/'+file+'?v=74-guardians';
+const guardianArt=(id,file)=>'assets/guardians/'+id+'/'+file+'?v=74-guardians-compressed116';
 function guardianWallet(){const s=sd();if(s)st('guardianWallet','✦ '+s.coins+' '+gw().coins)}
 function guardianGrid(){
  const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
@@ -92,7 +95,7 @@ function renderGuardianDetail(){
  const buy=sq('guardianBuy');buy.hidden=guardianBag;buy.disabled=game.guardianCount(s,def.id)>0||s.coins<def.price;buy.textContent=game.guardianCount(s,def.id)>0?w.owned:w.buy+' ✦ '+def.price;
  guardianWallet();
 }
-function openShop(id=null){
+function openShop(id=null){const headArt=dlg.querySelector('.guardian-head img');if(!headArt.getAttribute('src'))headArt.src=asset+'saint-idle-30fps.webp?v=69';
  const game=guardianGame(),s=sd(),w=gw();if(!game?.GUARDIANS||!s)return;
  guardianBag=typeof id==='string';st('spiritShopTitle',w.title);st('spiritShopText',guardianBag?'':w.notice);{const b=sq('spiritShopClose'),label=guardianBag?w.back:w.close;b.classList.toggle('cityReturnOrbButton',!guardianBag);if(guardianBag)b.textContent=label;else b.innerHTML='<img class="cityReturnOrbGlyph" src="assets/battle-hud/city-orb-3d.webp?v=92-3d-city-orb" alt="" draggable="false">';b.title=label;b.setAttribute('aria-label',label)};
  sq('guardianCloseX').setAttribute('aria-label',w.close);st('guardianMessage','');
@@ -195,7 +198,7 @@ function renderBagCard(id,name,count,kind,extra=''){
  if(kind==='eggs'||kind==='incubation'){
   artBox.classList.add('eggArt','egg-'+id);
   const im=document.createElement('img');im.src='assets/nav/egg.webp';im.alt='';im.draggable=false;artBox.append(im)
- }else if(knownSpirit){const im=document.createElement('img');im.src='assets/guardians/'+id+'/source.png?v=74-guardians';im.alt='';im.draggable=false;artBox.append(im)}else if(kind==='gems'){
+ }else if(knownSpirit){const im=document.createElement('img');im.src='assets/guardians/'+id+'/source.png?v=74-guardians-compressed116';im.alt='';im.draggable=false;artBox.append(im)}else if(kind==='gems'){
   const gem=document.createElement('span');gem.className='bag-gem-icon';gem.style.setProperty('--gem-color',bagGemColors[id]||'#9876b2');gem.textContent='◆';artBox.append(gem)
  }else if(kind==='materials'&&id===game.FORM_HEART_ID){const im=document.createElement('img');im.src=window.FormQuestUI?.heartPath||'assets/materials/form-heart.webp?v=96';im.alt='';im.draggable=false;artBox.append(im)}else{artBox.textContent=bagIcons[kind]||'✦'}
  const meta=document.createElement('div'),title=document.createElement('strong');title.textContent=name;meta.append(title);
