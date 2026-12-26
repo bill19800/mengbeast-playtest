@@ -6,7 +6,7 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
@@ -110,6 +110,7 @@ function monitorAuto(frame){
   const s=getBattleSnapshot();
   if(!s){if(Date.now()-begin>60000){stopAuto();}return}
   if(s.phase==='deploy'){
+   if(s.assetStatus==='retry'){stopAuto();return}
    if(s.ready&&!started){started=true;const go=frame.contentDocument?.getElementById('go');if(go&&!go.disabled)go.click();else{started=false}}
    if(Date.now()-begin>60000){stopAuto()}
   }else if(s.phase==='done'){

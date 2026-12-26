@@ -25,7 +25,7 @@ let lang='zh';try{const stored=localStorage.getItem('city-lang'),locale=navigato
 let selected=0,state=null,seq=0,active=false;
 function read(){let raw=localStorage.getItem(K);if(raw===null){const n=C.fresh();n.birth={status:'pending',mode:'new'};localStorage.setItem(K,JSON.stringify(n));return n}return C.loadPersisted(localStorage,K)}
 function persist(d){C.persist(localStorage,K,d);state=d}
-function exit(){location.replace('./index.html?v=65-wechat-coins114')}
+function exit(){location.replace('./index.html?v=65-wechat-coins114-wechat-loading115')}
 function error(){E('saveError').hidden=false;E('saveError').textContent=copy[lang].error;E('confirm').disabled=false;}
 function words(){return state?.birth?.mode==='welcome'?{...copy[lang],...welcomeCopy[lang]}:copy[lang]}
 function name(id){return CreatureNames.name(id,lang)}

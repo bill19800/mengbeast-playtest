@@ -25,14 +25,14 @@ function paint(){const t=labels[lang.value]||labels.en;b.textContent='♪';b.set
 function route(){
  const next=wantedTrack();activeTrack=next;
  // Never pause/seek the unchanged chapter element when map ⇄ challenge.
- for(const track of allTracks)if(track!==next)track.pause();
+ for(const track of allTracks)if(track!==next){track.pause();track.preload='none'}
  if(next&&next===resetPending){try{next.currentTime=0}catch{}resetPending=null}
  if(!next||!enabled||document.hidden){next?.pause();paint();return}
  if(!next.paused){paint();return}
- const promise=next.play();if(promise?.then)promise.then(paint).catch(paint);else paint()
+ next.preload='metadata';const promise=next.play();if(promise?.then)promise.then(paint).catch(paint);else paint()
 }
 a.loop=true;a.volume=1;a.muted=false;if(!enabled){a.autoplay=false;a.pause()}
-for(const track of Object.values(tracks))if(track){track.volume=.84;track.loop=true;track.preload='auto'}
+for(const track of Object.values(tracks))if(track){track.volume=.84;track.loop=true;track.preload='none'}
 for(const track of allTracks){track.addEventListener('playing',()=>{if(track!==activeTrack||!enabled||document.hidden)track.pause();paint()});track.addEventListener('pause',paint)}
 function unlock(e){if(e.target?.closest?.('#musicToggle'))return;if(enabled&&activeTrack?.paused)route()}
 document.addEventListener('pointerdown',unlock,{capture:true,passive:true});document.addEventListener('touchend',unlock,{capture:true,passive:true});document.addEventListener('keydown',unlock,{capture:true});
