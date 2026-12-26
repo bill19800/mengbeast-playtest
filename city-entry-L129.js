@@ -309,30 +309,30 @@ const JOURNEY_REGIONS=['water','forest'],JOURNEY_DIFFICULTIES=['easy','hard','he
 const modeInt=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0?Math.min(max,n):0;
 function normalizeJourneyModes(d,x){
  const total=journeyTotal(d),raw=x?.journeyModes,progress={forest:{easy:0,hard:0,hell:0},water:{easy:0,hard:0,hell:0}};
- let revision=0,historicalEasyPractice=0,active;
+ let revision=0,historicalEasyPractice=0,active,restart=raw?.easyRestartL130===true,prior=restart?raw?.restartUnlocks||{}:{};
  if(raw?.version===1||raw?.version===2){
   // v1 stored old theme names; preserve each chapter slot, including all difficulties.
   const oldOrder=raw.version===1,oldKey=r=>oldOrder?(r==='water'?'forest':'water'):r;
   revision=Math.min(Number.MAX_SAFE_INTEGER,modeInt(raw.revision)+(oldOrder?1:0));historicalEasyPractice=modeInt(raw.historicalEasyPractice);
   for(const r of JOURNEY_REGIONS)for(const k of JOURNEY_DIFFICULTIES)progress[r][k]=modeInt(raw.progress?.[oldKey(r)]?.[k],200);
-  for(const r of JOURNEY_REGIONS){if(progress[r].easy<200)progress[r].hard=0;if(progress[r].hard<200)progress[r].hell=0}
-  if(progress.water.easy<200)for(const k of JOURNEY_DIFFICULTIES)progress.forest[k]=0;
+  if(!restart)for(const r of JOURNEY_REGIONS){if(progress[r].easy<200)progress[r].hard=0;if(progress[r].hard<200)progress[r].hell=0}
+  if(!restart&&progress.water.easy<200)for(const k of JOURNEY_DIFFICULTIES)progress.forest[k]=0;
   active=raw.active&&{region:!JOURNEY_REGIONS.includes(raw.active.region)?null:oldKey(raw.active.region),difficulty:raw.active.difficulty};
  }else{
   progress.water.easy=Math.min(200,total);progress.forest.easy=Math.max(0,Math.min(200,total-200));historicalEasyPractice=Math.max(0,total-400);
  }
- const unlocked=(r,k)=>JOURNEY_REGIONS.includes(r)&&JOURNEY_DIFFICULTIES.includes(k)&&(r==='water'||progress.water.easy===200)&&(k==='easy'||(k==='hard'?progress[r].easy===200:progress[r].hard===200));
+ const unlocked=(r,k)=>JOURNEY_REGIONS.includes(r)&&JOURNEY_DIFFICULTIES.includes(k)&&(r==='water'||progress.water.easy===200||prior.forest===true)&&(k==='easy'||(k==='hard'?progress[r].easy===200||(r==='water'&&prior.waterHard===true):progress[r].hard===200||(r==='water'&&prior.waterHell===true)));
  if(!unlocked(active?.region,active?.difficulty))active={region:progress.water.easy===200?'forest':'water',difficulty:'easy'};
  const sum=JOURNEY_REGIONS.reduce((n,r)=>n+JOURNEY_DIFFICULTIES.reduce((m,k)=>m+progress[r][k],0),0);
  d.journeyClearedTotal=Math.max(total,Math.min(Number.MAX_SAFE_INTEGER,sum+historicalEasyPractice));
- d.journeyModes={version:2,revision,active:{region:active.region,difficulty:active.difficulty},progress,historicalEasyPractice};
+ d.journeyModes={version:2,revision,active:{region:active.region,difficulty:active.difficulty},progress,historicalEasyPractice,...(restart?{easyRestartL130:true,restartUnlocks:{forest:prior.forest===true,waterHard:prior.waterHard===true,waterHell:prior.waterHell===true}}:{})};
  d.stageCleared=progress[active.region][active.difficulty]%20;return d.journeyModes
 }
 function journeyModeState(d){return d.journeyModes?.version===2?d.journeyModes:normalizeJourneyModes(d,d)}
 function journeyMode(d){return {...journeyModeState(d).active}}
 function journeyProgress(d,region,difficulty){return journeyModeState(d).progress?.[region]?.[difficulty]??0}
 function journeyModeUnlocked(d,region,difficulty){
- const m=journeyModeState(d);return JOURNEY_REGIONS.includes(region)&&JOURNEY_DIFFICULTIES.includes(difficulty)&&(region==='water'||m.progress.water.easy===200)&&(difficulty==='easy'||(difficulty==='hard'?m.progress[region].easy===200:m.progress[region].hard===200))
+ const m=journeyModeState(d);return JOURNEY_REGIONS.includes(region)&&JOURNEY_DIFFICULTIES.includes(difficulty)&&(region==='water'||m.progress.water.easy===200||m.restartUnlocks?.forest===true)&&(difficulty==='easy'||(difficulty==='hard'?m.progress[region].easy===200||(region==='water'&&m.restartUnlocks?.waterHard===true):m.progress[region].hard===200||(region==='water'&&m.restartUnlocks?.waterHell===true)))
 }
 function selectJourneyMode(d,region,difficulty){
  if(!journeyModeUnlocked(d,region,difficulty))return false;const m=journeyModeState(d);
@@ -783,14 +783,31 @@ function standardCommit(storage,d,latest){const m=standardMarker(latest.standard
 }
 
 const PET_ARCHIVE='mengbeast-pet-individuals-v1';
+// One-time owner-approved chapter 1 Easy restart; preserve all other slots and lifetime wins.
+const EASY_RESTART_KEY='mengbeast-water-easy-restart-L130-v1';
+function easyRestartRecord(storage,d){storage.setItem(EASY_RESTART_KEY,JSON.stringify({m:d.journeyModes,total:journeyTotal(d),formRevision:formNumber(d.formQuestRevision)}))}
+function easyRestartOnLoad(storage,key,d,x,skip){
+ if(skip||!x||x.v!==VERSION||d.birth?.status!=='complete')return d;
+ let saved;try{saved=JSON.parse(storage.getItem(EASY_RESTART_KEY)||"null")}catch{}const m=journeyModeState(d);
+ if(saved?.m?.easyRestartL130===true){
+  if(!m.easyRestartL130||m.revision<saved.m.revision||(!x.journeyModes?.easyRestartL130)){
+   d.journeyModes=JSON.parse(JSON.stringify(saved.m));d.journeyClearedTotal=Math.max(journeyTotal(d),saved.total);d.formQuestRevision=Math.max(formNumber(d.formQuestRevision),saved.formRevision);d.stageCleared=journeyProgress(d,d.journeyModes.active.region,d.journeyModes.active.difficulty)%20;
+  }else return d;
+ }else if(!m.easyRestartL130){
+  m.restartUnlocks={forest:journeyModeUnlocked(d,'forest','easy'),waterHard:journeyModeUnlocked(d,'water','hard'),waterHell:journeyModeUnlocked(d,'water','hell')};
+  m.easyRestartL130=true;m.progress.water.easy=0;m.active={region:'water',difficulty:'easy'};m.revision++;d.stageCleared=0;formBump(d);easyRestartRecord(storage,d);
+ }else {easyRestartRecord(storage,d);return d}
+ if(d.standardRoster)standardCommit(storage,d,d);
+ storage.setItem(key,JSON.stringify(d));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));return d
+}
 function loadPersisted(storage,key='mengbeast-city-v2-state',skipLevelReset=false){
  let x;try{x=JSON.parse(storage.getItem(key)||'null')}catch{}
  const cp=standardCheckpoint(storage);if(cp&&x?.v===VERSION)x=standardRestore(storage,key,x,cp,skipLevelReset);
  let d=normalize(x);try{const side=JSON.parse(storage.getItem(PET_ARCHIVE)||'null');if(!cp&&side&&x&&x.v===VERSION){const merged={...(d.petIndividuals||{})};for(const [k,a] of Object.entries(side))if(!(resetTarget(d,k)&&merged[k])&&(!merged[k]||(a.rev||0)>(merged[k].rev||0)))merged[k]=a;normalizeIndividuals(d,{...d,petIndividuals:merged})}}catch{}try{const a=JSON.parse(storage.getItem(JOURNEY_MODE_ARCHIVE)||"null"),legacy=JSON.parse(storage.getItem(LEGACY_JOURNEY_MODE_ARCHIVE)||"null");if(!cp&&x&&x.v===VERSION){if(a?.version===2&&Number.isSafeInteger(a.revision)&&(x.journeyModes?.version!==2||a.revision>journeyModeState(d).revision))normalizeJourneyModes(d,{journeyModes:a});else if(!a&&x.journeyModes?.version!==2&&legacy?.version===1&&Number.isSafeInteger(legacy.revision)&&legacy.revision+1>journeyModeState(d).revision)normalizeJourneyModes(d,{journeyModes:legacy})}}catch{}try{if(x&&x.v===VERSION&&storage.getItem(WECHAT_COIN_GIFT_KEY)==="1")d.wechatCoinGiftL114=true}catch{}if(!cp&&!d.standardRoster&&STANDARD_TEMPLATE&&!skipLevelReset&&x?.v===VERSION&&d.birth?.status==='complete')d=startStandardRoster(storage,key,d,x,standardPayload());
- if(!d.standardRoster)d=reconcileOwnedReset(storage,key,d,x,skipLevelReset);else if(!skipLevelReset){d=applyL128Correction(storage,key,d);storage.setItem(WECHAT_COIN_GIFT_KEY,'1');storage.setItem('mengbeast-holiday-gift-20261225-v1','1');standardTeamCleanup(storage,d)}return rememberFormBaseline(rememberIdleBaseline(d));
+ if(!d.standardRoster)d=reconcileOwnedReset(storage,key,d,x,skipLevelReset);else if(!skipLevelReset){d=applyL128Correction(storage,key,d);storage.setItem(WECHAT_COIN_GIFT_KEY,'1');storage.setItem('mengbeast-holiday-gift-20261225-v1','1');standardTeamCleanup(storage,d)}d=easyRestartOnLoad(storage,key,d,x,typeof skipLevelReset!=="undefined"&&skipLevelReset);return rememberFormBaseline(rememberIdleBaseline(d));
 }
 function persist(storage,key,d){
- const latest=loadPersisted(storage,key);standardGuard(d,latest);guardOwnedResetWrite(d,latest);const hasSave=!!storage.getItem(key),idleMerged=hasSave?preserveNewerIdle(d,latest):null;
+ const latest=loadPersisted(storage,key);if(latest.journeyModes?.easyRestartL130&&!d.journeyModes?.easyRestartL130)throw Object.assign(Error("Chapter restart applied; reload"),{code:"JOURNEY_STALE"});standardGuard(d,latest);guardOwnedResetWrite(d,latest);const hasSave=!!storage.getItem(key),idleMerged=hasSave?preserveNewerIdle(d,latest):null;
  if(hasSave){
   preserveNewerForms(d,latest,idleMerged);
   if(!(latest.birth?.status==="pending"&&d.birth?.status==="revealed"&&d.birth?.mode==="new"))d.owned=[...new Set([...d.owned,...latest.owned])];d.petIndividuals ||= {};
@@ -806,7 +823,7 @@ function persist(storage,key,d){
  for(const id of d.owned||[])if(isFixedLegendary(id))d.qualities[id]='legendary';for(const a of Object.values(d.petIndividuals||{}))if(isFixedLegendary(a.species))a.quality='legendary';
  applyMergedIdlePetXP(d,idleMerged,latest);d.petVersion=1;d.appearanceInstance=appearanceKey(d);
  d.wechatCoinGiftL114=d.wechatCoinGiftL114===true||latest.wechatCoinGiftL114===true;
- const levelResetCommit=d.standardRoster?null:prepareOwnedResetCommit(storage,d,latest);journeyModeState(d);standardCommit(storage,d,latest);storage.setItem(key,JSON.stringify(d));if(d.wechatCoinGiftL114)storage.setItem(WECHAT_COIN_GIFT_KEY,"1");storage.setItem(PET_ARCHIVE,JSON.stringify(d.petIndividuals||{}));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));finishOwnedResetCommit(storage,levelResetCommit);
+ const levelResetCommit=d.standardRoster?null:prepareOwnedResetCommit(storage,d,latest);journeyModeState(d);standardCommit(storage,d,latest);storage.setItem(key,JSON.stringify(d));if(d.wechatCoinGiftL114)storage.setItem(WECHAT_COIN_GIFT_KEY,"1");storage.setItem(PET_ARCHIVE,JSON.stringify(d.petIndividuals||{}));storage.setItem(JOURNEY_MODE_ARCHIVE,JSON.stringify(d.journeyModes));if(d.journeyModes?.easyRestartL130)easyRestartRecord(storage,d);(storage,levelResetCommit);
  Object.defineProperty(d,'_petBaseline',{value:JSON.stringify([d.qualities,d.builds,d.forms,d.formBreakthroughs,d.appearance,d.appearanceInstance]),writable:true,configurable:true,enumerable:false});rememberIdleBaseline(d);rememberFormBaseline(d);
 }
 
@@ -1523,21 +1540,21 @@ g.RealmStones={init,select,labels,refresh:()=>{if(selected)update(false)},entry,
 
 ;/* orb-profile.js */
 (function(g){'use strict';const A='assets/',S=192,TAU=Math.PI*2,dir=['down','right','up','left'];let activeFormId=null,activeId=null,canvas=null,ctx=null,start=0,images=[],fallback=null,serial=0,raf=0,last=-1;
-const imageCache=new Map();const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');let demonOrb=null,demonView='',orbSavedSrc='',pendingOrb=null,orbReleaseTimer=0,orbReload=false;
+const imageCache=new Map(),orbPending=new Map();const orbLite=()=>/iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent||'')||innerWidth<700||!!navigator.connection?.saveData||/2g|3g/.test(navigator.connection?.effectiveType||'');const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');let demonOrb=null,demonView='',orbSavedSrc='',pendingOrb=null,orbReleaseTimer=0,orbReload=false;
 const orbApp=document.getElementById('app'),orbView=document.getElementById('view');
 const orbVisible=()=>!document.hidden&&orbApp?.style.visibility!=='hidden'&&!orbView?.hidden&&(window.BattleNav?.isCityOpen()||(!window.Journey?.isFighting()&&document.body.dataset.journey!=='open'));
 const needsOrbRAF=()=>!!activeId&&!demonOrb;
 function releaseOrbCache(){orbReleaseTimer=0;if(orbVisible())return;serial++;imageCache.clear();images=[];fallback=null;orbReload=!!activeId&&!demonOrb;}
-function syncOrb(){if(!orbVisible()){if(raf)cancelAnimationFrame(raf);raf=0;if(demonOrb?.getAttribute('src')){orbSavedSrc=demonOrb.getAttribute('src');demonOrb.removeAttribute('src')}if(!orbReleaseTimer&&!orbReload)orbReleaseTimer=setTimeout(releaseOrbCache,15000);return}
+function syncOrb(){if(!orbVisible()){if(orbLite()&&orbPending.size){for(const [k,cancel] of orbPending){cancel();imageCache.delete(k)}releaseOrbCache()}if(raf)cancelAnimationFrame(raf);raf=0;if(demonOrb?.getAttribute('src')){orbSavedSrc=demonOrb.getAttribute('src');demonOrb.removeAttribute('src')}if(!orbReleaseTimer&&!orbReload)orbReleaseTimer=setTimeout(releaseOrbCache,15000);return}
  if(orbReleaseTimer)clearTimeout(orbReleaseTimer);orbReleaseTimer=0;if(pendingOrb){const p=pendingOrb;pendingOrb=null;update(p.id,p.form)}else if(orbReload){const id=activeId,form=activeFormId;orbReload=false;activeId=null;update(id,form)}
  if(demonOrb&&orbSavedSrc&&!demonOrb.getAttribute('src'))demonOrb.src=orbSavedSrc;orbSavedSrc='';
  if(activeId===47&&demonOrb)syncWindOrb();if(activeFormId==='wave-dragon'&&demonOrb)syncWaveOrb();
  if(!raf&&needsOrbRAF())raf=requestAnimationFrame(tick);
 }
 
-function load(path){if(!imageCache.has(path))imageCache.set(path,new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error(path));im.src=A+path+'?v=56'}).catch(()=>null));return imageCache.get(path)}
+function load(path){if(!imageCache.has(path))imageCache.set(path,new Promise((ok,no)=>{const im=new Image();let finished=false;const finish=(value)=>{if(finished)return;finished=true;orbPending.delete(path);im.onload=im.onerror=null;ok(value)};im.onload=()=>finish(im);im.onerror=()=>finish(null);orbPending.set(path,()=>{finish(null);im.removeAttribute('src')});if(orbLite())im.fetchPriority='low';im.src=A+path+(path.startsWith('mobile-bootstrap/')?'?v=118-bootstrap-v1':path.startsWith('orb25-compact/')?'?v=134-orb':'?v=56')}));return imageCache.get(path)}
 async function frame(path,rect=null){const img=await load(path);if(!img)return null;if(rect)return {img,x:rect[0],y:rect[1],w:rect[2],h:rect[3]};let w=img.naturalWidth,h=img.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;let q=c.getContext('2d',{willReadFrequently:true});q.drawImage(img,0,0);let d=q.getImageData(0,0,w,h).data,minX=w,minY=h,maxX=-1,maxY=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>90){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}return maxX>=minX?{img,x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1}:{img,x:0,y:0,w,h}}
-async function poses(id){if(id===25)return Promise.all([frame('mage25/mage-poses.webp',[26,33,266,247]),frame('mage25/walk-side.webp',[88,449,269,210]),frame('mage25/walk-front-rear.webp',[30,637,277,261]),frame('mage25/walk-side.webp',[88,9,272,208])]);
+async function poses(id){if(id===25&&orbLite())return Promise.all([frame('orb25-compact/down.png',[0,0,160,149]),frame('orb25-compact/right.png',[0,0,160,125]),frame('orb25-compact/up.png',[0,0,160,151]),frame('orb25-compact/left.png',[0,0,160,122])]);if(id===25)return Promise.all([frame('mage25/mage-poses.webp',[26,33,266,247]),frame('mage25/walk-side.webp',[88,449,269,210]),frame('mage25/walk-front-rear.webp',[30,637,277,261]),frame('mage25/walk-side.webp',[88,9,272,208])]);
 if(id===26)return Promise.all(dir.map(d=>frame('root-idle-'+d+'.webp')));
 if(id===29)return Promise.all(dir.map(d=>frame('bark-idle-'+d+'.webp')));
 if(id===28)return Promise.all([frame('p28.png'),frame('leaf-wait-right.webp'),frame('leaf-walk-up-1.webp'),frame('leaf-wait-left.webp')]);
@@ -1557,7 +1574,7 @@ for(let j=0;j<10;j++){let a=t*.55+j*2.4,r=56+j%3*11;ctx.globalAlpha=.15+.25*Math
 function syncWaveOrb(){if(!orbVisible()||activeId!==32||activeFormId!=='wave-dragon'||!demonOrb)return;const key=motionPreference.matches?'form-front-423.webp':'form-front-423-lively.webp';if(demonView!==key){demonView=key;demonOrb.src=A+'wave32/'+key+'?v=97';demonOrb.dataset.waveIdle=motionPreference.matches?'still':'lively'}}
 function syncWindOrb(){if(!orbVisible()||activeId!==47||!demonOrb)return;const key=motionPreference.matches?'front-434.webp':'front-434-idle.webp';if(demonView!==key){demonView=key;demonOrb.src=A+'wind47/'+key+'?v=101-front434';demonOrb.dataset.windIdle=motionPreference.matches?'still':'lively'}}
 motionPreference.addEventListener?.('change',()=>{syncWaveOrb();syncWindOrb()});
-function update(id,form=null){if(g.CityState?.specialSpecies(id)){const rep=displayRepresentative(typeof data==='undefined'?null:data);id=rep.id;form=id?(g.CityState.activePureForm(data,id,rep.key)?.id||g.CityState.activeForm(g.CityState.individualView(data,id,rep.key)||data,id)?.id||null):null}if(!orbVisible()){pendingOrb={id,form};syncOrb();return}const host=document.getElementById('headAvatar');if(!host)return;if(!canvas){host.style.cssText='';canvas=document.createElement('canvas');canvas.className='orbCreature';canvas.width=canvas.height=S;canvas.setAttribute('aria-hidden','true');host.replaceChildren(canvas);ctx=canvas.getContext('2d')}if(id===activeId&&form===activeFormId&&!orbReload){if(!raf&&needsOrbRAF())raf=requestAnimationFrame(tick);return}if(raf)cancelAnimationFrame(raf);raf=0;orbSavedSrc='';orbReload=false;activeFormId=form;if(demonOrb){demonOrb.remove();demonOrb=null;demonView=''}canvas.hidden=false;activeId=id||null;start=performance.now();last=-1;images=[];fallback=null;ctx.clearRect(0,0,S,S);if(!id)return;let tag=++serial;if(id===47){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.draggable=false;demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonView='';host.append(demonOrb);syncWindOrb();return}if(form==='wave-dragon'&&id===32){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.draggable=false;demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonView='';host.append(demonOrb);syncWaveOrb();return}if(form==='crystal-resonance'&&id===25){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonOrb.src=A+'forms/25/'+(motionPreference.matches?'front.webp':'front-idle.webp')+'?v=85';host.append(demonOrb);return}raf=requestAnimationFrame(tick);frame('portraits/'+id+'.png').then(v=>{if(tag===serial)fallback=v});poses(id).then(v=>{if(tag===serial)images=v})}
+function update(id,form=null){if(g.CityState?.specialSpecies(id)){const rep=displayRepresentative(typeof data==='undefined'?null:data);id=rep.id;form=id?(g.CityState.activePureForm(data,id,rep.key)?.id||g.CityState.activeForm(g.CityState.individualView(data,id,rep.key)||data,id)?.id||null):null}if(!orbVisible()){pendingOrb={id,form};syncOrb();return}const host=document.getElementById('headAvatar');if(!host)return;if(!canvas){host.style.cssText='';canvas=document.createElement('canvas');canvas.className='orbCreature';canvas.width=canvas.height=S;canvas.setAttribute('aria-hidden','true');host.replaceChildren(canvas);ctx=canvas.getContext('2d')}if(id===activeId&&form===activeFormId&&!orbReload){if(!raf&&needsOrbRAF())raf=requestAnimationFrame(tick);return}if(raf)cancelAnimationFrame(raf);raf=0;orbSavedSrc='';orbReload=false;activeFormId=form;if(demonOrb){demonOrb.remove();demonOrb=null;demonView=''}canvas.hidden=false;activeId=id||null;start=performance.now();last=-1;images=[];fallback=null;ctx.clearRect(0,0,S,S);if(!id)return;let tag=++serial;if(id===47){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.draggable=false;demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonView='';host.append(demonOrb);syncWindOrb();return}if(form==='wave-dragon'&&id===32){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.draggable=false;demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonView='';host.append(demonOrb);syncWaveOrb();return}if(form==='crystal-resonance'&&id===25){canvas.hidden=true;demonOrb=document.createElement('img');demonOrb.className='orbCreature';demonOrb.alt='';demonOrb.style.cssText='object-fit:contain;inset:8%;width:84%;height:84%';demonOrb.src=A+'forms/25/'+(motionPreference.matches?'front.webp':'front-idle.webp')+'?v=85';host.append(demonOrb);return}raf=requestAnimationFrame(tick);frame(orbLite()&&id>=25&&id<=104?'mobile-bootstrap/portraits/'+id+'.webp':'portraits/'+id+'.png').then(v=>{if(tag===serial)fallback=v});poses(id).then(v=>{if(tag===serial)images=v})}
 
 // Safety net for real taps landing on the map through the visible profile orb.
 // A capture listener wins before any map button's click handler; normal orb clicks are untouched.
@@ -4937,7 +4954,7 @@ Object.assign(manifest,{
 });
 Object.assign(manifest,{"mage25/ancient-tree.webp":{"bytes":27670,"target":"mage25/ancient-tree.webp"},"forms/25/spectral-tree.webp":{"bytes":50598,"target":"forms/25/spectral-tree.webp"},"flower27-bed.webp":{"bytes":20244,"target":"flower27-bed.webp"},"flower27-fruit.webp":{"bytes":7244,"target":"flower27-fruit.webp"}});
 Object.assign(manifest,{"support-pose-1.webp":{target:"support-pose-1.webp",direct:"assets/support-pose-1.webp?v=56",bytes:76618}});
-const memory=new Map(),pending=new Map();
+const memory=new Map(),pending=new Map(),failedKeys=new Set();
 const clean=path=>String(path||'').split('?')[0].replace(/^\.\//,'').replace(/^assets\//,'').replace(/^mobile-bootstrap\//,'');
 function key(path){const x=clean(path);if(manifest[x])return x;const n=Object.keys(manifest).find(k=>manifest[k].target===x);if(n)return n;throw Error('Unknown compact asset: '+x)}
 function url(path){const m=manifest[key(path)];return new URL(m.direct||('assets/mobile-bootstrap/'+m.target+'?v='+VERSION),location.href).href}
@@ -4964,14 +4981,14 @@ async function rawFetchBlob(path,opts={}){
  const controller=new AbortController();let timer,hard,received=0,finished=false,fail;const deadline=new Promise((_,reject)=>{fail=reject});
  const stop=()=>{if(!finished){controller.abort();fail(abortError())}};signal?.addEventListener('abort',stop,{once:true});
  function arm(){clearTimeout(timer);timer=setTimeout(()=>{controller.abort();fail(Error('No download progress: '+k))},25000)}
- const run=(async()=>{arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);const cacheHit=r.headers.get('X-Mengbeast-Full-Cache')==='1';arm();let b;
+ const run=(async()=>{arm();const retry=failedKeys.has(k),requestURL=retry?new URL(u):u;if(retry)requestURL.searchParams.set('retry',Date.now().toString(36));const r=await fetch(requestURL,{cache:retry?'reload':'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);const cacheHit=r.headers.get('X-Mengbeast-Full-Cache')==='1';arm();let b;
  if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;if(controller.signal.aborted)throw abortError();parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit});arm()}b=new Blob(parts,{type:'image/webp'})}
  else {b=await r.blob();received=b.size;notify({loaded:received,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit})}
  if(controller.signal.aborted||signal?.aborted)throw abortError();if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
- memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
+ failedKeys.delete(k);memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
  notify({loaded:b.size,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit});return b;})();
  hard=setTimeout(()=>{controller.abort();fail(Error('Download timeout: '+k))},120000);
- try{return await Promise.race([run,deadline])}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
+ try{return await Promise.race([run,deadline])}catch(e){if(e?.name!=='AbortError')failedKeys.add(k);throw e}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
 }
 async function fetchBlob(path,opts={}){
  const k=key(path),signal=opts.signal;if(signal?.aborted)throw abortError();
@@ -5013,7 +5030,7 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118-121-runtime-123-reduced-reset-l127-wechat-level-correction128-easy-restart130-reuse131-critical132-cache133';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112-wechat-coins114-wechat-loading115-optimized116-map-webp116-water-motion117-mobile-bootstrap118-121-runtime-123-reduced-reset-l127-wechat-level-correction128-easy-restart130-reuse131-critical132-cache133-retry134';
 const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
@@ -5198,8 +5215,9 @@ function toggleAuto(){if(autoMode){stopAuto();return}if(!active||isFighting||C.j
 
 function open(){window.BattlePacks?.warm(true,true);active=true;save();selected=C.journeyContext(data).stage;page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus();setTimeout(()=>{if(active&&!isFighting&&!bootstrapController&&bootstrapState.status==='idle'&&window.MobileBattleAssets?.usesLite())downloadBootstrap()},500)}
 function leave(){bootstrapController?.abort();stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey="";markerLastTotal=-1;if(worldMapDialog.open)worldMapDialog.close();stopAuto();window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;window.GameMusic?.leaveJourney();stopSceneClock();page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
-function drawNodes(){const loc=C.journeyLocation(data),current=loc.stage,practice=loc.practice,portraits=C.journeyPortraits(C.journeyRound(data),loc.difficulty);$('routeLine').setAttribute('points',(journeyRegion==='water'?waterTrace():points).map(p=>p.join(',')).join(' '));
- nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=!practice&&n<=data.stageCleared,avail=practice||n<=current,boss=n%5===0,b=document.createElement('button');if(cleared)return null;b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;const plan=C.journeyPlan(C.journeyRound(data),n,loc.difficulty);b.dataset.leader=String(portraits[i]);b.dataset.quality=String(plan.roster[plan.leaderIndex].quality);b.dataset.legend=String(plan.legend);b.disabled=!avail||isFighting||autoMode;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));if(practice||n===current){b.title=(practice?DW().practice:J('challenge'))+' '+stageLabel(n);b.setAttribute('aria-label',b.title)}const image=document.createElement('img');image.className='stagePortrait';image.src='assets/portraits/'+portraits[i]+'.png';image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');b.append(image);b.onclick=()=>{selected=n;showedReward='';render();if((practice||n===C.journeyContext(data).stage)&&!autoMode&&!isFighting)fight()};return b}).filter(Boolean));
+function journeySmallArt(id){const original='assets/portraits/'+id+'.png?v=68';try{if(window.MobileBattleAssets?.usesLite())return window.MobileBattleAssets.url(original)}catch{}return original}
+let routeNodeSignature='';function drawNodes(){const loc=C.journeyLocation(data),current=loc.stage,practice=loc.practice,portraits=C.journeyPortraits(C.journeyRound(data),loc.difficulty);const signature=JSON.stringify([journeyRegion,loc.difficulty,C.journeyRound(data),current,practice,data.stageCleared,lang,points]);if(routeNodeSignature===signature&&nodes.children.length){for(const b of nodes.children){const n=Number(b.dataset.stage);b.disabled=!(practice||n<=current)||isFighting||autoMode;b.classList.toggle('selected',n===selected)}return}routeNodeSignature=signature;$('routeLine').setAttribute('points',(journeyRegion==='water'?waterTrace():points).map(p=>p.join(',')).join(' '));
+ nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=!practice&&n<=data.stageCleared,avail=practice||n<=current,boss=n%5===0,b=document.createElement('button');if(cleared)return null;b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;const plan=C.journeyPlan(C.journeyRound(data),n,loc.difficulty);b.dataset.leader=String(portraits[i]);b.dataset.quality=String(plan.roster[plan.leaderIndex].quality);b.dataset.legend=String(plan.legend);b.disabled=!avail||isFighting||autoMode;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));if(practice||n===current){b.title=(practice?DW().practice:J('challenge'))+' '+stageLabel(n);b.setAttribute('aria-label',b.title)}const image=document.createElement('img');image.className='stagePortrait';image.fetchPriority=n===current?'auto':'low';image.decoding='async';image.src=journeySmallArt(portraits[i]);image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');b.append(image);b.onclick=()=>{selected=n;showedReward='';render();if((practice||n===C.journeyContext(data).stage)&&!autoMode&&!isFighting)fight()};return b}).filter(Boolean));
 }
 
 const playerMarker=document.createElement('div');playerMarker.id='journeyPlayerMarker';playerMarker.hidden=true;playerMarker.setAttribute('role','img');
@@ -5236,13 +5254,13 @@ function markerArt(id,dir,form){
 function stopMarkerWalk(){markerWalkToken++;if(markerWalkTimer){clearInterval(markerWalkTimer);markerWalkTimer=0}playerMarker.classList.remove('route-walking')}
 function cacheRouteFrames(frames){
  if(!frames)return [];
- return frames.map(src=>{let im=routeWalkCache.get(src);if(!im){im=new Image();im.src=src;routeWalkCache.set(src,im)}return im});
+ return frames.map(src=>{let im=routeWalkCache.get(src);if(!im){im=new Image();im.fetchPriority='low';im.src=src;routeWalkCache.set(src,im)}return im});
 }
 function showMarkerArt(art,walking){
  stopMarkerWalk();markerArtKey=art.src;playerMarker.dataset.facing=art.face;playerMarker.dataset.mirror=art.mirror?'true':'false';playerMarker.dataset.directionLimited=art.limited?'true':'false';
  playerMarkerImage.src=art.src;
- const cached=cacheRouteFrames(art.frames);
  if(!walking||!art.frames||routeMotionPreference.matches)return;
+ const cached=cacheRouteFrames(art.frames);if(!cached.every(im=>im.complete&&im.naturalWidth))return;
  const token=markerWalkToken,begin=performance.now();playerMarker.classList.add('route-walking');
  markerWalkTimer=setInterval(()=>{
   if(token!==markerWalkToken)return;
@@ -5274,7 +5292,7 @@ function syncPlayerMarker(){
 window.addEventListener('resize',()=>{if(active){$('journeyChapter').textContent=chapterLabel();syncPlayerMarker()}},{passive:true});
 routeMotionPreference.addEventListener?.('change',()=>{if(active){markerArtKey='';syncPlayerMarker()}});
 
-function syncRepresentative(){const rep=window.OrbProfile.displayRepresentative(data),id=rep.id,a=$("jAlly1");if(!a||a.hidden)return;if(!id){a.removeAttribute("src");return}const pet=rep.key,form=C.activePureForm(data,id,pet)?.id||C.activeForm(C.individualView(data,id,pet)||data,id)?.id||"";if(a.dataset.creature!==String(id)||a.dataset.pet!==pet||a.dataset.form!==form){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();a.dataset.creature=String(id);a.dataset.pet=pet;a.dataset.form=form;a.src=form==="wave-dragon"?"assets/wave32/form-front.webp?v=96":form?"assets/forms/25/front-idle.webp?v=85":"assets/portraits/"+id+".png?v=68";a.alt=creatureName(id);a.setAttribute("aria-label",creatureName(id))}}
+function syncRepresentative(){const rep=window.OrbProfile.displayRepresentative(data),id=rep.id,a=$("jAlly1");if(!a||a.hidden)return;if(!id){a.removeAttribute("src");return}const pet=rep.key,form=C.activePureForm(data,id,pet)?.id||C.activeForm(C.individualView(data,id,pet)||data,id)?.id||"";if(a.dataset.creature!==String(id)||a.dataset.pet!==pet||a.dataset.form!==form){window.RootIdlePreview?.stop();window.Mage25?.stopPreview();a.dataset.creature=String(id);a.dataset.pet=pet;a.dataset.form=form;a.src=form==="wave-dragon"?"assets/wave32/form-front.webp?v=96":form?"assets/forms/25/front-idle.webp?v=85":journeySmallArt(id);a.alt=creatureName(id);a.setAttribute("aria-label",creatureName(id))}}
 
 
 // Dream realm is a decorative view of the existing idle state, never a second reward timer.
@@ -5310,9 +5328,9 @@ function setRealmGuests(region){
  if(guestPair.dataset.region===region)return;guestPair.dataset.region=region;
  // Preserve the already-approved placement and idle animation; only art changes.
  const local=region==='water'?[64,85]:[56,83];
- ['jEnemy1','jEnemy2'].forEach((name,i)=>{const im=$(name);im.dataset.creature=String(local[i]);im.src='assets/portraits/'+local[i]+'.png?v=68';});
+ ['jEnemy1','jEnemy2'].forEach((name,i)=>{const im=$(name);im.dataset.creature=String(local[i]);im.fetchPriority='low';im.src=journeySmallArt(local[i]);});
 }
-function updateDreamFoe(){if(!foeRoster.length)return;const id=foeRoster[(foeCursor++)%foeRoster.length];dreamFoe.dataset.creature=String(id);dreamFoeImg.src='assets/portraits/'+id+'.png?v=68';const upcoming=new Image();upcoming.src='assets/portraits/'+foeRoster[foeCursor%foeRoster.length]+'.png?v=68'}
+function updateDreamFoe(){if(!foeRoster.length)return;const id=foeRoster[(foeCursor++)%foeRoster.length];dreamFoe.dataset.creature=String(id);dreamFoeImg.src=journeySmallArt(id);if(!isFighting){const upcoming=new Image();upcoming.fetchPriority='low';upcoming.src=journeySmallArt(foeRoster[foeCursor%foeRoster.length])}}
 dreamFoe.addEventListener('animationiteration',e=>{if(e.animationName==='dreamFoeCycle'&&active&&data.idleSince&&!routeMotionPreference.matches&&!document.hidden&&!isFighting)updateDreamFoe()});
 dreamButton.onclick=()=>{if(!data.idleSince)$('jIdle').click()};dreamStop.onclick=()=>{if(data.idleSince)$('jIdle').click()};autoRune.onclick=toggleAuto;challengeRune.onclick=()=>{if(!isFighting&&!autoMode){selected=C.journeyLocation(data).practice?selected:C.journeyContext(data).stage;showedReward='';render();fight()}};
 // Visual RNG and a purely visual scroll phase; never touch loot RNG or the saved game.
@@ -5351,7 +5369,7 @@ function syncDream(){
  dream.dataset.mode=on?'battle':'sleep';dream.dataset.creature=id||'';dream.dataset.pet=pet;dream.dataset.form=form;dream.setAttribute('aria-label',w[0]+' · '+(on?w[2]:w[1])+(id?' · '+creatureName(id):''));const caption=dream.querySelector('.dreamCaption'),harvest=C.idleHarvestReport(data);caption.textContent=on&&lock?idlePetName(id,pet)+' · '+(harvest?.petXP||0)+' XP':w[0]+' · '+(on?w[2]:w[1]);caption.title=caption.textContent;dreamButton.querySelector('span:not(.journeyActionOrb)').textContent=w[3];dreamButton.setAttribute('aria-label',w[3]);dreamButton.title=w[3];dreamButton.disabled=on||journeyIdlePending;dreamButton.setAttribute('aria-pressed',String(on));dreamStop.querySelector('span:not(.journeyActionOrb)').textContent=w[4];dreamStop.setAttribute('aria-label',w[4]);dreamStop.title=w[4];dreamStop.disabled=!on||journeyIdlePending;dreamStop.setAttribute('aria-pressed',String(!on));dreamHero.hidden=!id;if(!id){dreamHeroImg.removeAttribute('src');dreamKey=''}
  const artKey=[id,pet,form,on,journeyRegion,routeMotionPreference.matches].join(':');
  if(id&&artKey!==dreamKey){
-  dreamKey=artKey;let src='assets/portraits/'+id+'.png?v=68',mirror=false;
+  dreamKey=artKey;let src=journeySmallArt(id),mirror=false;
   if(on&&!routeMotionPreference.matches){const a=markerArt(id,{desired:'right',side:'right'},form);src=a.src;mirror=!!a.mirror;}
   else if(form==='wave-dragon')src='assets/wave32/form-front.webp?v=96';else if(id===25&&form)src='assets/forms/25/side-crouch.webp?v=85-form';
   dreamHeroImg.src=src;dreamHero.dataset.mirror=String(mirror);
@@ -5461,8 +5479,8 @@ window.Journey={open,close:leave,isOpen:()=>active,isFighting:()=>isFighting,ret
 ;/* full-game-download.js */
 /* User-initiated full resource download. No automatic download or save access. */
 (function(g){'use strict';
-const VERSION='134-local-ready',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
-const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L134.json',base).href;
+const VERSION='135-retry-success',CACHE='mengbeast-full-'+VERSION,LITE='mengbeast-mobile-118-bootstrap-v1',CONTENT='mengbeast-full-content-v1';
+const base=new URL('./',location.href),manifestURL=new URL('full-game-manifest-L135.json',base).href;
 const own=base.pathname==='/mengbeast-playtest/'&&(base.hostname==='bill19800.github.io'||base.hostname==='127.0.0.1'||base.hostname==='localhost');
 const safe=p=>typeof p==='string'&&p.length>0&&!p.startsWith('/')&&!/[\\?#]/.test(p)&&p.split('/').every(x=>x&&x!=='.'&&x!=='..');
 const fileURL=p=>new URL(p.split('/').map(encodeURIComponent).join('/'),base).href;
@@ -5695,11 +5713,11 @@ const patches=[
  {src:'assets/city-motion/exploration-station-patch.png?v=94-station',x:920,y:62,w:482,h:376,blur:2.4,outline:[[30,211],[32,184],[45,166],[52,126],[65,103],[81,77],[88,50],[120,41],[163,37],[194,31],[224,33],[244,28],[248,13],[277,9],[300,24],[319,43],[351,39],[392,40],[424,42],[457,45],[466,77],[459,105],[465,138],[482,158],[482,245],[473,272],[452,293],[417,307],[382,318],[310,324],[150,324],[91,315],[58,303],[43,286],[29,269]]},
  {src:'assets/city-motion/task-board-patch.png?v=94-station',x:780,y:182,w:134,h:166,blur:1.5,outline:[[20,56],[27,45],[46,38],[52,34],[71,35],[79,45],[94,52],[98,81],[97,98],[90,105],[73,111],[73,141],[51,143],[49,111],[24,108],[18,91],[18,65]]}
 ];
-const load=p=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=p.src});
+const load=p=>new Promise((resolve,reject)=>{const im=new Image();im.fetchPriority='low';im.onload=()=>resolve(im);im.onerror=reject;im.src=p.src});
 const landReady=()=>land.complete&&land.naturalWidth===W?Promise.resolve():new Promise((ok,bad)=>{land.addEventListener('load',ok,{once:true});land.addEventListener('error',bad,{once:true})});
 function masked(im,p){const c=document.createElement('canvas');c.width=p.w;c.height=p.h;const x=c.getContext('2d');x.drawImage(im,0,0,p.w,p.h);const m=document.createElement('canvas');m.width=p.w;m.height=p.h;const g=m.getContext('2d');g.filter='blur('+p.blur+'px)';g.fillStyle='#fff';g.beginPath();for(const [i,pt] of p.outline.entries())i?g.lineTo(...pt):g.moveTo(...pt);g.closePath();g.fill();x.globalCompositeOperation='destination-in';x.drawImage(m,0,0);return c}
 const api={sample:null,ready:false,patches:patches.map(({x,y,w,h})=>({x,y,w,h}))};window.CityStationArt=api;
-Promise.all([landReady(),...patches.map(load)]).then(([, ...images])=>{
+landReady().then(async()=>{await new Promise(ok=>setTimeout(ok,250));while(document.hidden||(document.body.dataset.journey==='open'&&!window.BattleNav?.isCityOpen?.()))await new Promise(ok=>setTimeout(ok,400));return Promise.all(patches.map(load))}).then(images=>{
  const ctx=art.getContext('2d');for(let i=0;i<patches.length;i++){const p=patches[i];ctx.drawImage(masked(images[i],p),p.x,p.y)}
  const sample=document.createElement('canvas');sample.width=W;sample.height=H;const sc=sample.getContext('2d');sc.drawImage(land,0,0);sc.drawImage(art,0,0);api.sample=sample;api.ready=true;world.dataset.stationArt='ready';
 }).catch(()=>{world.dataset.stationArt='unavailable'});
@@ -6765,7 +6783,7 @@ const actor=document.createElement('div');actor.id='cityTaskNpc';actor.hidden=tr
 const shadow=document.createElement('i');shadow.className='taskNpcShadow';const sprite=document.createElement('i');sprite.className='taskNpcSprite';actor.append(shadow,sprite);
 actor.style.width=(POS.w/W*100)+'%';actor.style.height=(POS.h/H*100)+'%';world.insertBefore(actor,shade);
 const chat=document.createElement('div');chat.id='cityTaskNpcSpeech';chat.hidden=true;chat.setAttribute('aria-hidden','true');world.append(chat);
-const spriteAssets=['assets/city-task-npc.webp','assets/city-task-npc-stand.webp','assets/city-task-npc-walk-a.webp','assets/city-task-npc-walk-b.webp'].map(path=>{const i=new Image();i.src=path+'?v=96-task-reader-patrol';return i});
+// NPC sprite URLs load only from its actual visible renderSprite; no hidden-scene prewarm.
 const phrases={zh:'任务呢？都被谁抢走了！',en:'Where are the quests? Who grabbed them all?!',ja:'クエストは？ 誰が全部取っちゃったの！',ko:'퀘스트는? 누가 다 가져간 거야!'};
 function locale(){let l=document.getElementById('lang')?.value;try{l=l||localStorage.getItem('city-lang')}catch{}return phrases[l]||phrases.zh}
 function active(){

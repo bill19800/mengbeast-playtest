@@ -9,7 +9,7 @@ Object.assign(manifest,{
 });
 Object.assign(manifest,{"mage25/ancient-tree.webp":{"bytes":27670,"target":"mage25/ancient-tree.webp"},"forms/25/spectral-tree.webp":{"bytes":50598,"target":"forms/25/spectral-tree.webp"},"flower27-bed.webp":{"bytes":20244,"target":"flower27-bed.webp"},"flower27-fruit.webp":{"bytes":7244,"target":"flower27-fruit.webp"}});
 Object.assign(manifest,{"support-pose-1.webp":{target:"support-pose-1.webp",direct:"assets/support-pose-1.webp?v=56",bytes:76618}});
-const memory=new Map(),pending=new Map();
+const memory=new Map(),pending=new Map(),failedKeys=new Set();
 const clean=path=>String(path||'').split('?')[0].replace(/^\.\//,'').replace(/^assets\//,'').replace(/^mobile-bootstrap\//,'');
 function key(path){const x=clean(path);if(manifest[x])return x;const n=Object.keys(manifest).find(k=>manifest[k].target===x);if(n)return n;throw Error('Unknown compact asset: '+x)}
 function url(path){const m=manifest[key(path)];return new URL(m.direct||('assets/mobile-bootstrap/'+m.target+'?v='+VERSION),location.href).href}
@@ -36,14 +36,14 @@ async function rawFetchBlob(path,opts={}){
  const controller=new AbortController();let timer,hard,received=0,finished=false,fail;const deadline=new Promise((_,reject)=>{fail=reject});
  const stop=()=>{if(!finished){controller.abort();fail(abortError())}};signal?.addEventListener('abort',stop,{once:true});
  function arm(){clearTimeout(timer);timer=setTimeout(()=>{controller.abort();fail(Error('No download progress: '+k))},25000)}
- const run=(async()=>{arm();const r=await fetch(u,{cache:'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);const cacheHit=r.headers.get('X-Mengbeast-Full-Cache')==='1';arm();let b;
+ const run=(async()=>{arm();const retry=failedKeys.has(k),requestURL=retry?new URL(u):u;if(retry)requestURL.searchParams.set('retry',Date.now().toString(36));const r=await fetch(requestURL,{cache:retry?'reload':'force-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status+' '+k);const cacheHit=r.headers.get('X-Mengbeast-Full-Cache')==='1';arm();let b;
  if(r.body?.getReader){const rd=r.body.getReader(),parts=[];while(true){const {done,value}=await rd.read();if(done)break;if(controller.signal.aborted)throw abortError();parts.push(value);received+=value.byteLength;notify({loaded:received,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit});arm()}b=new Blob(parts,{type:'image/webp'})}
  else {b=await r.blob();received=b.size;notify({loaded:received,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit})}
  if(controller.signal.aborted||signal?.aborted)throw abortError();if(b.size!==m.bytes)throw Error('Incomplete compact asset '+k+' '+received+'/'+m.bytes);
- memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
+ failedKeys.delete(k);memory.set(k,b);if(c&&r.headers.get('X-Mengbeast-Full-Cache')!=='1')Promise.resolve().then(()=>c.put(u,new Response(b,{headers:{'Content-Type':'image/webp','Content-Length':String(b.size)}}))).catch(()=>{});
  notify({loaded:b.size,total:m.bytes,path:k,cached:cacheHit,network:!cacheHit});return b;})();
  hard=setTimeout(()=>{controller.abort();fail(Error('Download timeout: '+k))},120000);
- try{return await Promise.race([run,deadline])}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
+ try{return await Promise.race([run,deadline])}catch(e){if(e?.name!=='AbortError')failedKeys.add(k);throw e}finally{finished=true;clearTimeout(timer);clearTimeout(hard);signal?.removeEventListener('abort',stop)}
 }
 async function fetchBlob(path,opts={}){
  const k=key(path),signal=opts.signal;if(signal?.aborted)throw abortError();
