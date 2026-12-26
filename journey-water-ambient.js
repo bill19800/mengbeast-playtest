@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const W=471,H=836,S=.5,media=matchMedia('(prefers-reduced-motion: reduce)');
+const W=471,H=836,S=.5,policy=window.SceneWaterMotion;
 const cv=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
 const poly=(g,p)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x*S,y*S):g.moveTo(x*S,y*S));g.closePath()};
 const outer=[[0,292],[121,202],[272,177],[343,193],[601,213],[786,175],[941,211],[941,1158],[894,1135],[833,1174],[805,1223],[722,1258],[628,1248],[515,1249],[335,1257],[185,1250],[128,1215],[71,1191],[0,1174]];
@@ -25,13 +25,19 @@ const falls=[
 ];
 const jets=[[[635,452],[642,375],[674,294],[742,366]],[[702,350],[713,303],[741,279],[766,330]],[[818,372],[849,309],[873,329],[884,398]]];
 const leaves=[{p:[[0,0],[248,0],[290,15],[310,44],[321,86],[305,111],[292,136],[268,150],[252,134],[269,111],[252,108],[217,119],[177,130],[133,127],[81,113],[52,118],[0,145]],a:[49,109],phase:0},{p:[[665,0],[941,0],[941,103],[895,76],[849,64],[812,58],[770,47],[744,51],[707,77],[675,86],[650,61]],a:[883,54],phase:2}];
-const probe=document.createElement('canvas');let state=null,obs=null;
-function mount(){
- const map=document.getElementById('journeyMap'),base=document.getElementById('journeyLand');
- if(!map||!base||!base.complete||!base.naturalWidth||!String(base.currentSrc||base.src).includes('water-trail.webp')){state?.stop();state=null;return}
- if(state)return;
+let state=null,obs=null,baseNode=null,visibilityObs=null,lastError=null;
+function sceneVisible(){const page=document.getElementById('journeyPage'),app=document.getElementById('app');return !!page&&!page.hidden&&page.dataset.active==='true'&&document.body.dataset.journey==='open'&&app?.style.visibility!=='hidden'&&!document.hidden}
+function syncState(){if(state?.mode==='css-fallback')state.sync(sceneVisible());else state?.sync()}
+function clear(){state?.stop();state=null}
+function fallback(map,base,error){clear();document.getElementById('journeyWaterAmbient')?.remove();lastError=String(error?.message||error||'canvas unavailable');try{state=policy.fallback(map,base,'journey',lastError);state.src=base.currentSrc||base.src;syncState()}catch(e){lastError+='; '+String(e?.message||e)}}
+function mount(){const map=document.getElementById('journeyMap'),base=document.getElementById('journeyLand'),url=String(base?.currentSrc||base?.src||'');
+ if(!map||!base||!base.complete||!base.naturalWidth||!url.includes('water-trail.webp')){clear();return}
+ if(state&&state.src===url&&state.out.isConnected){syncState();return}clear();
+ try{mountCanvas(map,base,url);lastError=null}catch(e){fallback(map,base,e)}
+}
+function mountCanvas(map,base,url){
  const out=cv(),g=out.getContext('2d'),src=cv(),sg=src.getContext('2d'),surf=cv(),wg=surf.getContext('2d'),m=cv(),mg=m.getContext('2d'),blur=cv(),bg=blur.getContext('2d'),fgc=cv(),fg=fgc.getContext('2d'),lc=cv(),lg=lc.getContext('2d');
- out.id='journeyWaterAmbient';out.setAttribute('aria-hidden','true');out.dataset.frame='0';out.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;';base.after(out);sg.drawImage(base,0,0,W,H);
+ if([g,sg,wg,mg,bg,fg,lg].some(x=>!x))throw Error('2D canvas unavailable');out.id='journeyWaterAmbient';out.dataset.mode='canvas';out.setAttribute('aria-hidden','true');out.dataset.frame='0';out.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;';base.after(out);sg.drawImage(base,0,0,W,H);
  poly(mg,outer);mg.fillStyle='#fff';mg.fill();mg.globalCompositeOperation='destination-out';for(const [x,y,rx,ry] of islands){mg.beginPath();mg.ellipse(x*S,y*S,rx*S,ry*S,0,0,Math.PI*2);mg.fill()}
  mg.lineCap='round';for(const [x,y,x2,y2,w] of bridges){mg.lineWidth=w*S;mg.beginPath();mg.moveTo(x*S,y*S);mg.lineTo(x2*S,y2*S);mg.strokeStyle='#fff';mg.stroke()}for(const p of fixed){poly(mg,p);mg.fill()}mg.globalCompositeOperation='source-over';bg.filter='blur(2px)';bg.drawImage(m,0,0);bg.filter='none';
  // Preserve all bridge components including tiny leaf stems, railings, end caps, shadows. Final exclusion is independent of every animated effect.
@@ -39,7 +45,7 @@ function mount(){
  // Original cutouts of shore, plants, rock edges, the left and right crystal groups. The fountain masks reserve only solid features while leaving original fall channels free.
  for(const p of fixed.filter((_,i)=>i!==3)){poly(st,p);st.fill()}const solid=[[[0,391],[55,391],[115,409],[139,445],[122,471],[144,511],[127,542],[91,557],[75,583],[0,600]],[[880,580],[941,560],[941,690],[909,685],[868,656],[857,630]],[[732,285],[780,278],[822,287],[846,330],[847,358],[869,391],[870,425],[844,446],[747,445],[714,426],[718,390],[736,361]],[[661,406],[691,395],[723,399],[746,418],[746,436],[705,438],[666,458],[649,445]],[[831,408],[874,393],[931,405],[941,430],[913,452],[878,451],[859,440],[829,441]],[[706,511],[733,505],[766,517],[791,532],[787,559],[772,583],[729,590],[708,573],[701,548]],[[867,486],[911,472],[941,505],[941,570],[899,578],[873,565]],[[838,608],[873,599],[941,609],[941,658],[913,664],[882,652],[839,649]],[[135,213],[151,201],[176,200],[195,209],[183,225],[145,225]],[[233,181],[267,165],[286,172],[285,198],[270,218],[230,222]],[[556,309],[595,294],[625,292],[651,308],[670,332],[649,349],[598,351],[573,374],[541,386],[537,352]],[[0,1052],[63,1094],[113,1144],[146,1217],[122,1265],[0,1272]],[[941,1040],[879,1077],[832,1134],[790,1209],[813,1267],[941,1305]]];for(const p of solid){poly(st,p);st.fill()}
  mg.globalCompositeOperation="destination-out";mg.drawImage(structure,0,0);mg.globalCompositeOperation="source-over";bg.clearRect(0,0,W,H);bg.filter="blur(2px)";bg.drawImage(m,0,0);bg.filter="none";
- let raf=0,last=0,frame=0,stopped=false,epoch=performance.now(),visible=true;
+ let raf=0,last=0,frame=0,stopped=false,epoch=performance.now();
  const fallInfo=falls.map((p,i)=>{const xs=p.map(a=>a[0]*S),ys=p.map(a=>a[1]*S);return {p,x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),seed:i*1.99}});
 
  // Split every original painted free-floating bubble from the scene, replace its original
@@ -55,8 +61,9 @@ function mount(){
   cl.globalCompositeOperation='destination-in';const b=cl.createRadialGradient(center,center,r+1.3,center,center,rad+1);b.addColorStop(0,'white');b.addColorStop(1,'transparent');cl.fillStyle=b;cl.fillRect(0,0,d,d);cl.globalCompositeOperation='source-over';
   sg.drawImage(clean,x-center,y-center);st.save();st.globalCompositeOperation="destination-out";st.beginPath();st.arc(x,y,X===723?Math.min(rad+1.5,x-354):rad+1.5,0,Math.PI*2);st.fill();st.restore();bubbles.push({x,y,r,d,sprite,clean,phase:i*.89,speed:.48+i%4*.09});
  }
- function draw(ms){
- raf=0;if(stopped||media.matches||document.hidden||!visible||!out.isConnected){sync();return;}raf=requestAnimationFrame(draw);if(ms-last<1000/25)return;last=ms;
+ function draw(ms){try{drawFrame(ms)}catch(e){fallback(map,base,e)}}
+ function drawFrame(ms){
+ raf=0;if(stopped||!policy.enabled()||!sceneVisible()||!out.isConnected){sync();return;}raf=requestAnimationFrame(draw);if(ms-last<policy.frameInterval(25))return;last=ms;
  const t=(ms-epoch)/1000;g.clearRect(0,0,W,H);for(const b of bubbles)g.drawImage(b.clean,b.x-b.d/2,b.y-b.d/2);wg.clearRect(0,0,W,H);wg.globalCompositeOperation='source-over';
  for(let y=85;y<635;y+=3){const depth=Math.min(1,.3+(y-80)/400),dx=(Math.sin(y*.058-t*2.15)*4+Math.sin(y*.029+t*1.44)*3.4)*depth,dy=Math.sin(y*.038-t*1.55)*2.9*depth;wg.drawImage(src,0,y+dy,W,4,dx,y,W,4)}
  // Flow light is itself masked with the water; glints will never draw over bridges or rocks.
@@ -74,11 +81,16 @@ function mount(){
  lg.clearRect(0,0,W,H);for(const leaf of leaves){lg.save();poly(lg,leaf.p);lg.clip();const x=leaf.a[0]*S,y=leaf.a[1]*S;lg.translate(x,y);lg.rotate(Math.sin(t*.66+leaf.phase)*.012);lg.translate(-x,-y);lg.drawImage(src,0,0);lg.restore()}g.globalAlpha=.86;g.drawImage(lc,0,0);g.globalAlpha=1;
  g.globalCompositeOperation="destination-out";g.drawImage(structure,0,0);g.globalCompositeOperation="source-over"; for(const b of bubbles){const wave=t*b.speed+b.phase,xx=b.x===361.5?Math.max(b.x+Math.sin(wave*.66)*3.5,354+b.d/2):b.x+Math.sin(wave*.66)*3.5,yy=b.y-(5+Math.sin(wave)*5.5+Math.sin(wave*.43)*2.8),d=b.d*(1+Math.sin(wave*.8)*.024);g.drawImage(b.sprite,xx-d/2,yy-d/2,d,d)}out.dataset.bubbles=String(bubbles.length);out.dataset.frame=String(++frame);
  }
- function sync(){if(stopped||media.matches||document.hidden||!visible){if(raf)cancelAnimationFrame(raf);raf=0;out.hidden=true;out.style.display='none'}else{out.hidden=false;out.style.display='block';if(!raf)raf=requestAnimationFrame(draw)}}
- const io=new IntersectionObserver(e=>{visible=e[0].isIntersecting;sync()});io.observe(map);
- document.addEventListener('visibilitychange',sync);media.addEventListener?.('change',sync);state={out,stop(){stopped=true;sync();io.disconnect();document.removeEventListener('visibilitychange',sync);media.removeEventListener?.('change',sync);out.remove()},sync};sync();
+ function sync(){if(stopped||!policy.enabled()||!sceneVisible()){if(raf)cancelAnimationFrame(raf);raf=0;out.hidden=true;out.style.display='none'}else{out.hidden=false;out.style.display='block';if(!raf)raf=requestAnimationFrame(draw)}}
+ state={out,src:url,mode:'canvas',stop(){stopped=true;sync();out.remove();for(const c of [out,src,surf,m,blur,fgc,lc,structure,raw,...bubbles.flatMap(b=>[b.sprite,b.clean])]){c.width=0;c.height=0}},sync};sync();
 }
-function init(){const style=document.createElement("style");style.textContent="@media(prefers-reduced-motion:reduce){#journeyWaterAmbient{display:none!important}}";document.head.append(style);const base=document.getElementById('journeyLand');if(!base)return;base.addEventListener('load',mount);obs=new MutationObserver(mount);obs.observe(base,{attributes:true,attributeFilter:['src']});mount();window.addEventListener('pagehide',()=>{obs.disconnect();state?.stop()},{once:true})}
-window.JourneyWaterAmbient={status:()=>({active:!!state&&!state.out.hidden&&!media.matches&&getComputedStyle(state.out).display!=="none",frames:+(state?.out.dataset.frame||0),width:W,height:H,waterfalls:falls.length,jets:jets.length,bubbles:+(state?.out.dataset.bubbles||0)})};
+function suspend(){obs?.disconnect();obs=null;visibilityObs?.disconnect();visibilityObs=null;clear()}
+function init(){const base=document.getElementById('journeyLand'),page=document.getElementById('journeyPage'),app=document.getElementById('app');if(!base||!page)return;if(baseNode!==base){baseNode?.removeEventListener('load',mount);baseNode=base;base.addEventListener('load',mount)}
+ if(!obs){obs=new MutationObserver(mount);obs.observe(base,{attributes:true,attributeFilter:['src']})}
+ if(!visibilityObs){visibilityObs=new MutationObserver(()=>{if(!state&&sceneVisible())mount();syncState()});visibilityObs.observe(page,{attributes:true,attributeFilter:['hidden','data-active']});visibilityObs.observe(document.body,{attributes:true,attributeFilter:['data-journey','data-battle-browse']});if(app)visibilityObs.observe(app,{attributes:true,attributeFilter:['style','inert']})}
+ mount();syncState();
+}
+window.JourneyWaterAmbient={status:()=>({active:!!state&&!state.out.hidden&&policy.enabled()&&sceneVisible()&&getComputedStyle(state.out).display!=='none',mode:state?.mode||'none',error:lastError,enabled:policy.enabled(),systemReduced:policy.systemReduced(),frames:+(state?.out.dataset.frame||0),width:W,height:H,waterfalls:falls.length,jets:jets.length,bubbles:+(state?.out.dataset.bubbles||0)})};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state)init();syncState()});window.addEventListener('watermotionchange',()=>{if(policy.enabled()&&!state&&sceneVisible())init();syncState()});window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',init);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

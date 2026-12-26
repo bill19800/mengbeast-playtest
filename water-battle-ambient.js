@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const reduced=matchMedia('(prefers-reduced-motion: reduce)'), W=450,H=750,S=.5;
+const policy=window.SceneWaterMotion,W=450,H=750,S=.5;
 const cv=(w=W,h=H)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
 const paths={
  water:[[0,590],[159,578],[235,558],[365,549],[394,536],[315,525],[286,503],[342,487],[471,483],[557,486],[650,476],[712,480],[738,499],[634,527],[571,542],[560,557],[671,562],[774,578],[900,590],[900,1038],[875,1082],[840,1100],[858,1128],[826,1170],[781,1200],[754,1230],[741,1280],[721,1329],[696,1360],[659,1389],[582,1392],[520,1390],[459,1394],[390,1396],[330,1390],[280,1362],[241,1354],[210,1333],[184,1305],[168,1276],[138,1242],[90,1226],[53,1211],[20,1190],[0,1120]],
@@ -7,13 +7,20 @@ const paths={
 };
 function path(g,points){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x*S,y*S):g.moveTo(x*S,y*S));g.closePath()}
 function mask(points,blur){const c=cv(),g=c.getContext('2d');g.filter='blur('+blur+'px)';path(g,points);g.fillStyle='#fff';g.fill();return c}
-let state,observer;
+let state=null,observer=null,baseNode=null,lastError=null;
+function visible(){return document.body?.dataset.region==='water'&&!document.hidden}
+function clear(){state?.stop();state=null}
+function syncState(){if(state?.mode==='css-fallback')state.sync(visible());else state?.sync()}
+function fallback(arena,base,error){clear();document.getElementById('waterBattleAmbient')?.remove();lastError=String(error?.message||error||'canvas unavailable');try{state=policy.fallback(arena,base,'battle',lastError);state.src=base.currentSrc||base.src;syncState()}catch(e){lastError+='; '+String(e?.message||e)}}
 function setup(){
- if(document.body?.dataset.region!=='water')return;
- const base=document.getElementById('ancientBase'),arena=document.getElementById('arena');if(!base||!arena||!base.complete||base.naturalWidth!==900||base.naturalHeight!==1500||!/bubble-marsh\/base-soft/.test(base.currentSrc||base.src))return;
- if(state)return;
+ if(document.body?.dataset.region!=='water'){clear();return}
+ const base=document.getElementById('ancientBase'),arena=document.getElementById('arena'),url=String(base?.currentSrc||base?.src||'');if(!base||!arena||!base.complete||base.naturalWidth!==900||base.naturalHeight!==1500||!/bubble-marsh\/base-soft/.test(url))return;
+ if(state&&state.src===url&&state.out.isConnected){syncState();return}clear();
+ try{setupCanvas(arena,base,url);lastError=null}catch(e){fallback(arena,base,e)}
+}
+function setupCanvas(arena,base,url){
  const out=cv(),g=out.getContext('2d',{alpha:true}),src=cv(),sg=src.getContext('2d'),surf=cv(),wg=surf.getContext('2d'),wm=mask(paths.water,5),fall=cv(),fg=fall.getContext('2d');
- out.id='waterBattleAmbient';out.className='water-battle-ambient';out.setAttribute('aria-hidden','true');out.dataset.frame='0';out.dataset.ready='1';arena.insertBefore(out,document.getElementById('ancientAmbient')||arena.firstChild);
+ if([g,sg,wg,fg].some(x=>!x))throw Error('2D canvas unavailable');out.id='waterBattleAmbient';out.dataset.mode='canvas';out.className='water-battle-ambient';out.setAttribute('aria-hidden','true');out.dataset.frame='0';out.dataset.ready='1';arena.insertBefore(out,document.getElementById('ancientAmbient')||arena.firstChild);
  sg.drawImage(base,0,0,W,H);
 
  const leafy=cv(),lg=leafy.getContext('2d'),leafMask=cv(),lmg=leafMask.getContext('2d');
@@ -69,8 +76,9 @@ function rising(g,t){
  const bubbles=[[346,257,5,0],[286,201,3,2],[576,460,5,1.5],[780,385,4,3.8],[671,152,3,1.3],[582,276,4,4],[163,404,4,5],[839,353,5,2.6],[465,156,3,2.2],[401,478,3,5.9],[703,465,4,3.1],[609,346,3,1.1]];
  for(const [x,y,r,seed] of bubbles){const f=((t*(.11+seed*.005)+seed)%1),a=Math.sin(f*Math.PI)*.55,xx=x+Math.sin(f*4+seed)*5,yy=y-f*(47+seed*7),rr=r*(.86+f*.25),rx=xx*S,ry=yy*S;g.strokeStyle='rgba(223,255,250,'+a+')';g.fillStyle='rgba(127,211,206,'+(a*.16)+')';g.lineWidth=.75;g.beginPath();g.arc(rx,ry,rr,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='rgba(255,255,230,'+(a*.92)+')';g.beginPath();g.ellipse(rx-rr*.35,ry-rr*.35,rr*.24,rr*.13,-.5,0,Math.PI*2);g.fill()}
 }
- function render(ms){
-  raf=0;if(stopped||document.hidden||reduced.matches||!out.isConnected)return;raf=requestAnimationFrame(render);if(ms-last<1000/27)return;last=ms;
+ function render(ms){try{renderFrame(ms)}catch(e){fallback(arena,base,e)}}
+ function renderFrame(ms){
+  raf=0;if(stopped||!visible()||!policy.enabled()||!out.isConnected){sync();return}raf=requestAnimationFrame(render);if(ms-last<policy.frameInterval(27))return;last=ms;
   const t=(ms-origin)/1000;
   wg.clearRect(0,0,W,H);wg.globalCompositeOperation='source-over';
   // Refract the existing painted water as small horizontal slices. Shoreline remains stationary.
@@ -92,11 +100,12 @@ function rising(g,t){
   }
   g.drawImage(fall,0,0); sway(g,t); rising(g,t); contacts(g,t);out.dataset.frame=String(++frame);
  }
- function sync(){if(reduced.matches||document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;out.hidden=true;}else{out.hidden=false;if(!raf)raf=requestAnimationFrame(render)}}
- state={out,sync,stop(){stopped=true;if(raf)cancelAnimationFrame(raf);out.remove();document.removeEventListener('visibilitychange',sync);reduced.removeEventListener?.('change',sync)}};
- document.addEventListener('visibilitychange',sync);reduced.addEventListener?.('change',sync);sync();
+ function sync(){if(stopped||!policy.enabled()||!visible()){if(raf)cancelAnimationFrame(raf);raf=0;out.hidden=true;}else{out.hidden=false;if(!raf)raf=requestAnimationFrame(render)}}
+ state={out,src:url,mode:'canvas',sync,stop(){stopped=true;if(raf)cancelAnimationFrame(raf);out.remove();for(const c of [out,src,surf,wm,fall,leafy,leafMask]){c.width=0;c.height=0}}};sync();
 }
-function init(){const base=document.getElementById('ancientBase');if(!base)return;const update=()=>{if(document.body.dataset.region!=='water'&&state){state.stop();state=null}setup()};base.addEventListener('load',update);observer=new MutationObserver(update);observer.observe(document.body,{attributes:true,attributeFilter:['data-region']});update();window.addEventListener('pagehide',()=>{observer.disconnect();state?.stop()},{once:true})}
-window.WaterBattleAmbient={status:()=>({active:!!state&&!state.out.hidden,frames:+(state?.out.dataset.frame||0),width:W,height:H,ripples:+(state?.out.dataset.ripples||0),splashes:+(state?.out.dataset.splashes||0),dashSplashes:+(state?.out.dataset.dashSplashes||0),landings:+(state?.out.dataset.landings||0),droplets:+(state?.out.dataset.droplets||0)}),paths};
+function suspend(){observer?.disconnect();observer=null;clear()}
+function init(){const base=document.getElementById('ancientBase');if(!base)return;if(baseNode!==base){baseNode?.removeEventListener('load',setup);baseNode=base;base.addEventListener('load',setup)}if(!observer){observer=new MutationObserver(setup);observer.observe(document.body,{attributes:true,attributeFilter:['data-region']})}setup();syncState()}
+window.WaterBattleAmbient={status:()=>({active:!!state&&!state.out.hidden&&policy.enabled()&&visible(),mode:state?.mode||'none',error:lastError,enabled:policy.enabled(),systemReduced:policy.systemReduced(),frames:+(state?.out.dataset.frame||0),width:W,height:H,ripples:+(state?.out.dataset.ripples||0),splashes:+(state?.out.dataset.splashes||0),dashSplashes:+(state?.out.dataset.dashSplashes||0),landings:+(state?.out.dataset.landings||0),droplets:+(state?.out.dataset.droplets||0)}),paths};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state)init();syncState()});window.addEventListener('watermotionchange',()=>{if(policy.enabled()&&!state&&visible())init();syncState()});window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',init);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
