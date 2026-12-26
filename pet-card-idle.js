@@ -2,6 +2,7 @@
 'use strict';
 const C=window.CityState,B=window.Battle;const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const selector='.rankedOwnedRoster > .card,.rankedOwnedRoster > .specialCreatureCard,.ownedPetDetail .petDetailCard';
+const windSelector='#drawer .roster .card[data-id="47"],#drawer .appearanceCard[data-appearance="47"],#drawer .profileLarge[data-id="47"]';
 const waveSelector='#drawer .roster .card[data-id="32"],#drawer .appearanceCard[data-appearance="32"],#drawer .profileLarge[data-id="32"]';
 const waveForm=card=>Number(card.dataset.id||card.dataset.appearance)===32&&!!C.activePureForm(data,32,card.dataset.petKey||C.primaryIndividual(32));const observed=new Set(),visible=new Set(),live=new Map(),cache=new Map();
 const labels={zh:['战队','当前参战'],en:['Team','In battle'],ja:['戦隊','戦闘中'],ko:['전투팀','참전 중']};
@@ -31,6 +32,7 @@ function breathing(p){
 function start(card){
  if(live.has(card))return;const id=Number(card.dataset.id||card.dataset.appearance||card.dataset.specialId),art=card.querySelector('.portrait'),key=card.dataset.petKey,seed=[...key||String(id)].reduce((n,c)=>n+c.charCodeAt(0),0),p={card,id,art,bg:art?.style.backgroundImage||'',phase:(seed%19)/3,start:performance.now()};live.set(card,p);
  if(art){art.classList.add('petIdleActive');const g=document.createElement('i');g.className='petIdleGlow';g.setAttribute('aria-hidden','true');art.prepend(g);p.glow=g}
+ if(id===47&&art){card.dataset.idleMode='loading';image('assets/wind47/front-434-idle-atlas.webp?v=101-front434').then(im=>{if(live.get(card)!==p)return;if(im.naturalWidth!==2048||im.naturalHeight!==2304){card.dataset.idleMode='still';return}p.asset=im;canvas(p);p.draw='wind47';card.dataset.idleMode='wind47-front-434';scheduleTick()}).catch(()=>{if(live.get(card)===p)card.dataset.idleMode='still'});return}
  if(id===32&&waveForm(card)&&art){
   card.dataset.idleMode='loading';image('assets/wave32/form-front-423-lively-atlas.webp?v=97').then(im=>{
    if(live.get(card)!==p)return;if(im.naturalWidth!==2048||im.naturalHeight!==1536){card.dataset.idleMode='still';return}
@@ -47,8 +49,9 @@ function start(card){
  breathing(p)
 }
 function scheduleTick(){if(!raf)raf=requestAnimationFrame(draw)}
-function draw(now){raf=0;const jobs=[...live.values()].filter(p=>p.draw&&p.card.isConnected);if(!jobs.length)return;if(now-lastDraw>=75){lastDraw=now;for(const p of jobs){const c=p.ctx,z=p.node.width,t=(now-p.start)/1000+p.phase;c.clearRect(0,0,z,z);let frame=0;
- if(p.draw==='wave32'){frame=Math.floor(t*10)%48;const i=frame%8,j=Math.floor(frame/8);c.drawImage(p.asset,i*256,j*256,256,256,0,0,z,z)}
+function draw(now){raf=0;const jobs=[...live.values()].filter(p=>p.draw&&p.card.isConnected);if(!jobs.length)return;if(now-lastDraw>=(jobs.some(p=>p.draw==='wind47')?60:75)){lastDraw=now;for(const p of jobs){const c=p.ctx,z=p.node.width,t=(now-p.start)/1000+p.phase;c.clearRect(0,0,z,z);let frame=0;
+ if(p.draw==='wind47'){frame=Math.floor(t*15)%72;const i=frame%8,j=Math.floor(frame/8);c.drawImage(p.asset,i*256,j*256,256,256,0,0,z,z)}
+ else if(p.draw==='wave32'){frame=Math.floor(t*10)%48;const i=frame%8,j=Math.floor(frame/8);c.drawImage(p.asset,i*256,j*256,256,256,0,0,z,z)}
  else if(p.draw==='mage'){Mage25.paintActor(c,z*.5,z*.88,z*.69,t,'idle','down');frame=Math.floor(t*12)}
  else if(p.draw==='root'){frame=RootEyes.paint(c,p.asset,'card',t%RootEyes.total,0,0,z,z)}
  else{const im=p.asset,w=z*.92,h=w*im.height/im.width,cycle=t%4.1;if(cycle<Flower27FX.idleDuration)Flower27FX.idleDraw(c,im,(z-w)/2,(z-h)/2,w,h,cycle);else c.drawImage(im,(z-w)/2,(z-h)/2,w,h);frame=Math.floor(cycle*12)}
@@ -56,7 +59,7 @@ function draw(now){raf=0;const jobs=[...live.values()].filter(p=>p.draw&&p.card.
  }}raf=requestAnimationFrame(draw)}
 const observer=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting&&e.intersectionRatio>=.18)visible.add(e.target);else visible.delete(e.target)}reconcile()},{threshold:[0,.18,.5,1]});
 function scan(){
- scanTimer=0;const current=new Set([...document.querySelectorAll(selector),...[...document.querySelectorAll(waveSelector)].filter(waveForm)]);for(const card of observed)if(!current.has(card)){observer.unobserve(card);visible.delete(card);observed.delete(card);stop(card)}
+ scanTimer=0;const current=new Set([...document.querySelectorAll(selector),...document.querySelectorAll(windSelector),...[...document.querySelectorAll(waveSelector)].filter(waveForm)]);for(const card of observed)if(!current.has(card)){observer.unobserve(card);visible.delete(card);observed.delete(card);stop(card)}
  const team=currentTeam();for(const b of document.querySelectorAll('#drawer[data-panel=codex] .roster .card[data-id],.ownedPetDetail .petDetailCard'))badge(b,team);for(const card of current){if(!observed.has(card)){card.dataset.idleMode="still";observed.add(card);observer.observe(card)}}
  reconcile()
 }

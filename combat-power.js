@@ -13,17 +13,18 @@ const WEIGHTS=Object.freeze({
  heal:Object.freeze({ability:40,survival:25,tempo:15,skill:20}),
  telekinetic:Object.freeze({ability:25,survival:20,tempo:15,skill:40}),
  support:Object.freeze({ability:25,survival:25,tempo:15,skill:35}),
- assassin:Object.freeze({ability:45,survival:15,tempo:25,skill:15})
+ assassin:Object.freeze({ability:45,survival:15,tempo:25,skill:15}),
+ 'wind-support':Object.freeze({ability:25,survival:25,tempo:15,skill:35})
 });
 const REF={mage:25,fighter:26,heal:27,telekinetic:28,tank:29,support:30};
 const ZERO={quality:0,level:1,alloc:[0,0,0,0,0,0]};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const safe=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>0?a/b:0;
 const def=id=>B.roster.find(d=>d.id===id);
-const role=d=>d.id===28?'telekinetic':d.id===30?'support':d.ordinaryKind||d.role;
+const role=d=>d.id===28?'telekinetic':d.id===30?'support':d.id===47?'wind-support':d.ordinaryKind||d.role;
 const bases=Object.fromEntries(Object.keys(REF).map(k=>[k,{d:def(REF[k]),b:B.configureUnit(def(REF[k]),0,ZERO)}]));
 const targetHP=Object.values(bases).reduce((s,x)=>s+x.b.hp,0)/6;
-function reference(k){if(k!=='assassin')return bases[k];const d=def(32);if(!d||d.role!=='assassin'||!B.ASSASSIN_RULES)return null;try{const b=B.configureUnit(d,0,ZERO);return b&&b.roleId===32?{d,b}:null}catch{return null}}
+function reference(k){if(k!=='assassin'&&k!=='wind-support')return bases[k];const id=k==='assassin'?32:47,d=def(id),rules=k==='assassin'?B.ASSASSIN_RULES:B.WIND_SUPPORT_RULES;if(!d||d.role!==(id===32?'assassin':'support')||!rules)return null;try{const b=B.configureUnit(d,0,ZERO);return b&&b.roleId===id?{d,b}:null}catch{return null}}
 // Standardized area estimate: one primary plus up to four additional local targets.
 // No claim that these target counts occur in any given real battle.
 const aoe=r=>1+Math.min(4,1.25*(r/240)**2);
@@ -34,6 +35,8 @@ const ability=(k,b,reference)=>{
  if(k==='fighter'||k==='tank')return safe(b.patk,reference.patk);
  if(k==='heal')return .90*safe(b.heal,reference.heal)+.10*safe(b.matk,reference.matk);
  if(k==='support')return .75*safe(b.heal,reference.heal)+.25*safe(b.matk,reference.matk);
+ // Wind support's actual damage scales with magic, not heal; buffs/mitigation are evaluated in kit.
+ if(k==='wind-support')return safe(b.matk,reference.matk);
  return safe(b.matk,reference.matk);
 };
 // Mixed neutral damage (50% physical/magic, 65% avoidable non-area hits).
@@ -48,6 +51,7 @@ function cycle(d,b){
  if(d.id===28)return B.LEAF_RULES.basicTime+B.LEAF_RULES.basicCd/a;
  if(d.id===29)return .76+.24/a;
  if(d.id===30)return B.SUPPORT_RULES.castTime+.37/a;
+ if(d.id===47)return B.WIND_SUPPORT_RULES.basicCd/a;
  if(d.role==='assassin'){const q=B.ASSASSIN_RULES;return q.basicWindup+q.basicCd/a}
  return (d.role==='fighter'||d.role==='tank'?1.05:1.45)/a;
 }
@@ -84,6 +88,16 @@ function kit(d,b,profile){
  if(d.id===29)return .35*3*t.tauntDuration/t.silkCooldown+t.silkReduction*(t.pullDuration+t.tauntDuration)/t.silkCooldown+
   t.guardReduction*t.guardDuration*mods.guardDuration/t.guardCooldown+.5*t.armorPerStack*t.maxArmor+.25*.75*aoe(t.rollHitRadius)/t.rollCooldown+.30*.38;
  if(d.id===30)return .12/s.guardCd+2*(.06+.08)/s.cleanseCd+3*(.10+4*.015)/s.ultimateCd;
+ if(d.id===47){
+  const w=B.WIND_SUPPORT_RULES;
+  // Neutral scoring utility: speed/time, movement displacement and movement slow, reduction duration,
+  // area ticks. No second damage/HP scaling here; no heal, immunity or foe-type bonus invented.
+  return w.basicDamage/w.basicCd+
+   w.tailwindTargets*w.speedBoost*w.tailwindDuration/w.tailwindCd+
+   w.gustTargets*(w.gustDamage+.25*w.pushDistance/100+.35*w.slow*w.slowDuration*(mods.windControl||1))/(w.gustCd+w.controlWindup)+
+   w.guardReduction*w.guardDuration/w.guardCd+
+   aoe(w.fieldRadius)*(w.fieldDamage*w.fieldTicks+.25*w.fieldPushDistance/100+.35*w.slow*w.fieldDuration*(mods.windControl||1)+w.speedBoost*w.fieldDuration)/(w.fieldCd+w.controlWindup);
+ }
  if(d.role==='assassin'){
   const a=B.ASSASSIN_RULES;
   // Damage is normalized separately in ability. Root is movement-only; retreat is positioning utility
@@ -107,8 +121,8 @@ function kit(d,b,profile){
 function fromProfile(rawId,profile={}){
  const id=Number(rawId);if(!C.combatReady(id)||!Number.isInteger(id))return null;
  const d=def(id);if(!d)return null;const k=role(d),ref=reference(k),weights=WEIGHTS[k];if(!ref||!weights)return null;
- // Whitelist actual allied stat fields; appearance is intentionally ignored.
- const p={quality:clamp(Math.floor(profile.quality)||0,C.qualityMin(id),C.qualityMax(id)),level:profile.level||1,alloc:profile.alloc||ZERO.alloc,breakthrough:profile.breakthrough==='crystal-resonance'&&id===25?'crystal-resonance':null};
+ // Whitelist actual allied stat fields; persistent permanent form is validated by shared StatsLab.
+ const p={quality:clamp(Math.floor(profile.quality)||0,C.qualityMin(id),C.qualityMax(id)),level:profile.level||1,alloc:profile.alloc||ZERO.alloc,form:profile.form,visualForm:profile.visualForm,breakthrough:profile.breakthrough==='crystal-resonance'&&id===25?'crystal-resonance':null};
  let b;
  try{b=B.configureUnit(d,0,p)}catch{return null}
  if(!b)return null;

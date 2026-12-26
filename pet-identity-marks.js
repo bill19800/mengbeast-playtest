@@ -28,7 +28,7 @@ const roles=['fighter','mage','tank','heal','telekinetic','support','assassin','
 function meta(id){
  const t=C?.specialSpecies(id)?'sacred':keys[C?.tribeIndex(id)];
  if(!t)return null;
- let role='unknown';if(id===32)role='assassin';else if(C.combatReady(id)){
+ let role='unknown';if(id===32)role='assassin';else if(id===47)role='support';else if(C.combatReady(id)){
  const d=B?.roster?.find(d=>d.id===id&&!d.enemyOnly);
  if(d)role=id===28?'telekinetic':id===30?'support':d.ordinaryKind||d.role;
  }

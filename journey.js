@@ -6,8 +6,8 @@ journeyBackArt.src='assets/battle-hud/city-orb-3d.webp?v=92-city-orb-3d';journey
 const journeyBackNames={zh:'主城',en:'City',ja:'町',ko:'마을'};
 
 let active=false,selected=1,isFighting=false,showedReward='',battleFrame=null;
-const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97';
-const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound';
+const BATTLE_URL='battle.html?v=92-water-chapter-speed-glyphs-floating-clock-city-orb-start-invite-3d-city-orb-transparent-deploy-blend-floating-rewards-soft-water-live-battle-menu-intrinsic-pet-art-two-row-power-roster-realm-local-practice-quality-colors-large-single-row-native-legends95-team-settings95-city-return-live-safe96b-tribe-role96-form-quest-b-wave32-native96-ready-permanent32-native-skill-allocation96-all-idle97-team-persist97-level-tags97-royal-form97-wave32-skillpage97-retreat-home97-roster-sort97-evolved-first97-evolution10-98-world-difficulty101-practice-zero101-wind47-field5s101-audible-sfx102-unlock-sfx102-quieter-wind103-matchstats103-wind-soft103-wind-third103-water-leaves104-water-splash105-no-result-city105-water-splash-plus106-chapter-order109-forest-music109-water-music110-water-journey111-forest-journey112';
+const RETURN_KEY='starseed.journey.returnStage',ROUND_KEY='starseed.journey.returnRound',CONTEXT_KEY='starseed.journey.context';
 // Appearance only; battle composition remains controlled by the original combat system.
 const roundWords={en:['Round','Total'],zh:['轮','累计'],ja:['周目','累計'],ko:['회차','누적']};
 const chapterWords={
@@ -17,7 +17,9 @@ const chapterWords={
  ko:{chapter:n=>'제'+n+'장',section:n=>'제'+n+'절',pending:'추후 개방',practice:'연습 지역',explored:'탐험 완료',locked:'미도달 · 미개방',note:'20승은 1절, 10절은 1장입니다. 탐험한 세계는 컬러, 미도달 세계는 회색입니다.'}
 };
 const CW=()=>chapterWords[lang]||chapterWords.en;
-const chapterLabel=()=>{const l=C.journeyLocation(data),w=CW(),region=worldMapW().regions[l.region==='forest'?0:1][1],compact=lang==='en'&&innerWidth<=430;return region+(l.pending?' · '+w.practice:'')+' · '+(compact?'Ch. '+l.chapter:w.chapter(l.chapter))+(l.pending?' ('+w.pending+')':'')+' · '+(compact?'Sec. '+l.section:w.section(l.section))};
+const difficultyWords={zh:{easy:'容易',hard:'困难',hell:'地狱',lock:'先通关上一难度',worldLock:'请先通关泡泡水泽简单',done:'已通关',practice:'练习（无奖励）',note:'每世界各200关，容易→困难→地狱。通关后解锁下一难度；已通关难度可练习最后一节，不再发通关奖励。',choose:'切换难度'},en:{easy:'Easy',hard:'Hard',hell:'Hell',lock:'Clear prior difficulty',worldLock:'Clear Bubble Marsh Easy',done:'Cleared',practice:'Practice (no rewards)',note:'200 stages per world and difficulty. Clear Easy to unlock Hard, then Hell. Cleared modes replay the last section without rewards.',choose:'Select difficulty'},ja:{easy:'易しい',hard:'難しい',hell:'地獄',lock:'前難度のクリアが必要',worldLock:'泡沼湿原のかんたんをクリア',done:'クリア済',practice:'練習（報酬なし）',note:'各世界・難度200ステージ。易しい→難しい→地獄。クリア済みは最終節を報酬なしで練習。',choose:'難度を選択'},ko:{easy:'쉬움',hard:'어려움',hell:'지옥',lock:'이전 난이도 완료',worldLock:'거품 습지 쉬움 클리어',done:'완료',practice:'연습 (보상 없음)',note:'세계와 난이도별 200단계. 쉬움→어려움→지옥. 완료 난이도는 마지막 절 보상 없이 연습.',choose:'난이도 선택'}};
+const DW=()=>difficultyWords[lang]||difficultyWords.en;const modeName=()=>DW()[C.journeyMode(data).difficulty];
+const chapterLabel=()=>{const l=C.journeyLocation(data),w=CW(),region=worldMapW().regions[l.region==='water'?0:1][1],compact=lang==='en'&&innerWidth<=430;return region+' · '+DW()[l.difficulty]+' · '+(compact?'Sec. '+l.section:w.section(l.section))+(l.practice?' · '+DW().practice:'')};
 const forestPoints=[[51,70.8],[46,67.8],[42,64.8],[55,62.6],[64,59.9],[57,57.2],[43,55.1],[30,52.6],[24,49.9],[37,47.8],[54,45.5],[65,42.3],[59,38.7],[43,36.1],[37,33.5],[49,31.3],[64,28.6],[55,25.2],[38,22.1],[53,18.8]];
 // Single path across mossy, raised stone platforms. Positions are the actual upper walking surfaces, not the lower stone faces.
 const waterStart=[49.8,68.9],waterPoints=[[37.7,63.6],[22.3,59.6],[32.6,53.3],[53.5,50.7],[76.5,49.3],[91,46.4],[79.7,42.2],[20.9,41.75],[7.2,39.8],[13.4,36.2],[24.3,33.6],[39,30.6],[53.8,28.9],[42.3,26.5],[30.9,24.7],[22.3,23.45],[15,20.9],[25.8,17.9],[39.96,15.37],[51,13.04]];
@@ -27,10 +29,10 @@ const waterWaypoints={1:[[42.5,66]],2:[[30.3,61.5]],3:[[22.3,57.7],[26.6,56.5]],
 function waterLeg(n){return [n===1?waterStart:waterPoints[n-2],...(waterWaypoints[n]||[]),waterPoints[n-1]]}
 function waterTrace(){return [waterStart,...waterPoints.flatMap((p,i)=>[...(waterWaypoints[i+1]||[]),p])]}
 
-let points=forestPoints,journeyRegion='',journeyMapRound=-1;
-function syncChapterMap(){const l=C.journeyLocation(data);page.dataset.chapter=String(l.chapter);page.dataset.section=String(l.section);page.dataset.region=l.region;page.dataset.pending=String(l.pending);
- if(journeyRegion!==l.region){journeyRegion=l.region;points=l.region==='water'?waterPoints:forestPoints;$('journeyLand').src='assets/journey/'+(l.region==='water'?'water-trail.webp?v=93-water401-unified':'forest-trail.png');$('journeyLand').alt=worldMapW().regions[l.region==='forest'?0:1][1];setRealmGuests(l.region);setDreamRegion(l.region);}if(l.total>=180)preloadDreamScene('water');
- if(journeyMapRound!==l.round){journeyMapRound=l.round;stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey='';markerLastTotal=-1;playerMarker.hidden=true;}
+let points=forestPoints,journeyRegion='',journeyMapRound='';
+function syncChapterMap(){const l=C.journeyLocation(data);if(active)window.GameMusic?.enterJourney(l.region);page.dataset.chapter=String(l.chapter);page.dataset.section=String(l.section);page.dataset.region=l.region;page.dataset.pending=String(l.pending);page.dataset.difficulty=l.difficulty;page.dataset.practice=String(l.practice);
+ if(journeyRegion!==l.region){journeyRegion=l.region;points=l.region==='water'?waterPoints:forestPoints;$('journeyLand').src='assets/journey/'+(l.region==='water'?'water-trail.webp?v=93-water401-unified':'forest-trail.png');$('journeyLand').alt=worldMapW().regions[l.region==='water'?0:1][1];setRealmGuests(l.region);setDreamRegion(l.region);}if(l.total>=180)preloadDreamScene('forest');
+ const mapRound=l.region+':'+l.difficulty+':'+l.round;if(journeyMapRound!==mapRound){journeyMapRound=mapRound;stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey='';markerLastTotal=-1;playerMarker.hidden=true;}
 }
 
 const L={
@@ -51,6 +53,7 @@ const worldMapWords={
  ja:{title:'五界の地図',current:'現在の世界',currentArea:'巻葉の森・巻葉の谷',coming:'地形プレビュー・戦場未解放',note:'現在は巻葉の森で挑戦できます。他の4つの出身地は地形プレビューで、戦場への移動は未解放です。',close:'戦場へ戻る',regions:[['森林・木','巻葉の森'],['水辺','泡の湿地'],['火岩','温石火山'],['天空','雲の天境'],['幻想','夢花の谷']]},
  ko:{title:'다섯 세계 지도',current:'현재 세계',currentArea:'말린잎 숲 · 말린잎 골짜기',coming:'지형 미리보기 · 전장 미개방',note:'현재 말린잎 숲에서 도전할 수 있습니다. 나머지 네 출신 지역은 지형 미리보기이며 전장 이동은 아직 열리지 않았습니다.',close:'전장으로 돌아가기',regions:[['숲 · 나무','말린잎 숲'],['물','거품 습지'],['불바위','따뜻한돌 화산'],['하늘','구름 천경'],['환상','꿈꽃 골짜기']]}
 };
+for(const w of Object.values(worldMapWords)) [w.regions[0],w.regions[1]]=[w.regions[1],w.regions[0]];
 const worldMapW=()=>worldMapWords[lang]||worldMapWords.en;
 const worldMapButton=document.createElement('button');worldMapButton.type='button';worldMapButton.id='journeyResources';worldMapButton.className='journeyWorldMapButton';worldMapButton.setAttribute('aria-haspopup','dialog');
 const worldMapIcon=document.createElement('img');worldMapIcon.src='assets/journey/world-globe.svg?v=78-worldmap';worldMapIcon.alt='';worldMapIcon.draggable=false;worldMapButton.append(worldMapIcon);
@@ -58,25 +61,29 @@ $('journeyResources').replaceWith(worldMapButton);
 const worldMapDialog=document.createElement('dialog');worldMapDialog.id='journeyWorldMapDialog';worldMapDialog.setAttribute('aria-labelledby','worldMapTitle');
 worldMapDialog.innerHTML='<header class="worldMapHead"><div><h2 id="worldMapTitle"></h2><p id="worldMapCurrent"></p></div><button type="button" id="worldMapX" aria-label="Close">×</button></header><div class="worldMapHero"><img src="assets/journey/world-globe.svg?v=78-worldmap" alt="" draggable="false"></div><div id="worldMapRegions"></div><p id="worldMapNote"></p><button type="button" class="action secondary" id="worldMapClose"></button>';
 document.body.append(worldMapDialog);
-const worldRegions=['forest','water','fire','sky','fantasy'];
+const worldRegions=['water','forest','fire','sky','fantasy'];
+let worldMapRenderKey='',modeSelectionPending=false;
 function updateWorldMap(){
- const w=worldMapW(),loc=C.journeyLocation(data),cw=CW(),idx=loc.region==='forest'?0:1,currentArea=w.regions[idx][1]+(loc.pending?' · '+cw.practice:'');
- const globe='assets/journey/world-globe-'+loc.region+'.svg?v=92-chapters';if(worldMapIcon.getAttribute('src')!==globe)worldMapIcon.src=globe;
+ const w=worldMapW(),loc=C.journeyLocation(data),cw=CW(),idx=loc.region==='water'?0:1,currentArea=w.regions[idx][1]+' · '+DW()[loc.difficulty]+(loc.pending?' · '+cw.practice:'');
+ const globe='assets/journey/world-globe-'+(loc.region==='forest'?'forest-second':loc.explored.includes('forest')?'water':'water-first')+'.svg?v=109-chapter-order';if(worldMapIcon.getAttribute('src')!==globe)worldMapIcon.src=globe;
  worldMapButton.title=w.title;worldMapButton.setAttribute('aria-label',w.title+' · '+currentArea);
  if(!worldMapDialog.open)return;
- $('worldMapTitle').textContent=w.title;$('worldMapCurrent').textContent='✦ '+w.current+' · '+currentArea;$('worldMapNote').textContent=cw.note;$('worldMapClose').textContent=w.close;$('worldMapX').setAttribute('aria-label',w.close);
+ $('worldMapTitle').textContent=w.title;$('worldMapCurrent').textContent='✦ '+w.current+' · '+currentArea;$('worldMapNote').textContent=DW().note;$('worldMapClose').textContent=w.close;$('worldMapX').setAttribute('aria-label',w.close);
  worldMapDialog.querySelector('.worldMapHero img').src=globe;
+ const mapKey=lang+'|'+loc.revision+'|'+loc.total+'|'+loc.region+'|'+loc.difficulty+'|'+modeSelectionPending;if(worldMapRenderKey===mapKey)return;worldMapRenderKey=mapKey;
  $('worldMapRegions').replaceChildren(...worldRegions.map((key,i)=>{
   const item=document.createElement('article');item.className='worldRegion';item.dataset.region=key;item.dataset.current=String(key===loc.region);item.dataset.explored=String(loc.explored.includes(key));
-  const im=document.createElement('img');im.src='assets/journey/'+(i===0?'forest-trail.png':i===1?'water-trail.webp?v=93-water401-unified':'world-'+key+'.svg?v=78-worldmap');im.alt='';im.draggable=false;
-  const heading=document.createElement('strong');heading.textContent=w.regions[i][1];const tribe=document.createElement('small');tribe.textContent=w.regions[i][0];const badge=document.createElement('b');badge.textContent=key===loc.region?'✦ '+w.current:loc.explored.includes(key)?cw.explored:cw.locked;item.append(im,heading,tribe,badge);return item;
+  const im=document.createElement('img');im.src='assets/journey/'+(i===0?'water-trail.webp?v=93-water401-unified':i===1?'forest-trail.png':'world-'+key+'.svg?v=78-worldmap');im.alt='';im.draggable=false;
+  const heading=document.createElement('strong');heading.textContent=(i<2?cw.chapter(i+1)+' · ':'')+w.regions[i][1];const tribe=document.createElement('small');tribe.textContent=w.regions[i][0];const badge=document.createElement('b');badge.textContent=key===loc.region?'✦ '+w.current:loc.explored.includes(key)?cw.explored:cw.locked;item.append(im,heading,tribe,badge);
+  if(i<2){const choices=document.createElement('div');choices.className='worldDifficultyChoices';choices.setAttribute('aria-label',DW().choose);for(const tier of ['easy','hard','hell']){const btn=document.createElement('button'),ok=C.journeyModeUnlocked(data,key,tier),progress=C.journeyProgress(data,key,tier),current=key===loc.region&&tier===loc.difficulty;btn.type='button';btn.className='worldDifficulty';btn.dataset.difficulty=tier;btn.dataset.unlocked=String(ok);btn.dataset.progress=String(progress);btn.setAttribute('aria-pressed',String(current));btn.disabled=!ok||modeSelectionPending||isFighting;const name=document.createElement('span');name.textContent=DW()[tier];const count=document.createElement('small');count.textContent=ok?(progress===200?DW().done:progress+'/200'):'—';btn.append(name,count);btn.title=ok?DW()[tier]+' · '+progress+'/200':key==='forest'&&!C.journeyModeUnlocked(data,'forest','easy')?DW().worldLock:DW().lock;btn.setAttribute('aria-label',btn.title);btn.onclick=()=>chooseWorldMode(key,tier);choices.append(btn)}item.append(choices)}return item;
  }));
 }
 
+async function chooseWorldMode(region,difficulty){if(isFighting||autoMode||modeSelectionPending)return;modeSelectionPending=true;updateWorldMap();try{const r=await IdleSettlement.exclusive(()=>{const fresh=C.loadPersisted(localStorage);if(!C.selectJourneyMode(fresh,region,difficulty))return null;C.persist(localStorage,'mengbeast-city-v2-state',fresh);return fresh});if(!r)return;data=r;selected=C.journeyContext(data).stage;showedReward='';worldMapDialog.close();header();render()}finally{modeSelectionPending=false;if(worldMapDialog.open)updateWorldMap()}}
 function openWorldMap(){
  if(!active||isFighting)return;
  if(autoMode)stopAuto(); // Prevent a queued automatic challenge from starting behind the modal.
- if(!worldMapDialog.open)worldMapDialog.showModal();updateWorldMap();$('worldMapX').focus();
+ if(!worldMapDialog.open)worldMapDialog.showModal();worldMapRenderKey='';updateWorldMap();$('worldMapX').focus();
 }
 worldMapButton.onclick=openWorldMap;
 $('worldMapClose').onclick=$('worldMapX').onclick=()=>worldMapDialog.close();
@@ -90,7 +97,7 @@ const autoWords={
 };
 let autoMode=false,autoPoll=0,autoNext=0,autoStopButton=null,battleStartTotal=0;
 const AW=k=>(autoWords[lang]||autoWords.en)[k];
-function autoUI(){const b=$('jAutoChallenge');if(b){b.textContent=AW(autoMode?'stop':'start');b.setAttribute('aria-pressed',String(autoMode));b.classList.toggle('auto-running',autoMode);b.disabled=isFighting&&!autoMode}if(autoStopButton)autoStopButton.textContent=AW('stop');autoRune.setAttribute('aria-pressed',String(autoMode));autoRune.title=AW(autoMode?'stop':'start');autoRune.setAttribute('aria-label',autoRune.title);autoRune.disabled=isFighting&&!autoMode;autoRune.querySelector('small').textContent=AW(autoMode?'stop':'start');challengeRune.disabled=isFighting||autoMode;page.dataset.autoChallenge=String(autoMode)}
+function autoUI(){const b=$('jAutoChallenge');if(b){b.textContent=AW(autoMode?'stop':'start');b.setAttribute('aria-pressed',String(autoMode));b.classList.toggle('auto-running',autoMode);b.disabled=(isFighting&&!autoMode)||C.journeyLocation(data).practice}if(autoStopButton)autoStopButton.textContent=AW('stop');autoRune.setAttribute('aria-pressed',String(autoMode));autoRune.title=AW(autoMode?'stop':'start');autoRune.setAttribute('aria-label',autoRune.title);autoRune.disabled=(isFighting&&!autoMode)||C.journeyLocation(data).practice;autoRune.querySelector('small').textContent=AW(autoMode?'stop':'start');challengeRune.disabled=isFighting||autoMode;page.dataset.autoChallenge=String(autoMode)}
 function clearAutoPoll(){if(autoPoll){clearInterval(autoPoll);autoPoll=0}if(autoNext){clearTimeout(autoNext);autoNext=0}if(autoStopButton){autoStopButton.remove();autoStopButton=null}}
 function stopAuto(){autoMode=false;clearAutoPoll();window.BattleNav?.cancelWaiting();autoUI();if(active&&!isFighting)refreshStats()}
 function getBattleSnapshot(){try{return battleFrame?.contentWindow?.battleSnapshot?.()||null}catch{return null}}
@@ -113,12 +120,12 @@ function monitorAuto(frame){
   }
  },200);
 }
-function toggleAuto(){if(autoMode){stopAuto();return}if(!active||isFighting)return;autoMode=true;selected=data.stageCleared+1;autoUI();fight()}
+function toggleAuto(){if(autoMode){stopAuto();return}if(!active||isFighting||C.journeyLocation(data).practice)return;autoMode=true;selected=data.stageCleared+1;autoUI();fight()}
 
-function open(){window.BattlePacks?.warm(true,true);active=true;selected=data.stageCleared+1;save();page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus()}
-function leave(){stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey="";markerLastTotal=-1;if(worldMapDialog.open)worldMapDialog.close();stopAuto();window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;stopSceneClock();page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
-function drawNodes(){const current=data.stageCleared+1,portraits=C.journeyPortraits(C.journeyRound(data));$('routeLine').setAttribute('points',(journeyRegion==='water'?waterTrace():points).map(p=>p.join(',')).join(' '));
- nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=n<=data.stageCleared,avail=n<=current,boss=n%5===0,b=document.createElement('button');if(cleared)return null;b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;const plan=C.journeyPlan(C.journeyRound(data),n);b.dataset.leader=String(portraits[i]);b.dataset.quality=String(plan.roster[plan.leaderIndex].quality);b.dataset.legend=String(plan.legend);b.disabled=!avail||isFighting||autoMode;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));if(n===current){b.title=J('challenge')+' '+stageLabel(n);b.setAttribute('aria-label',b.title)}const image=document.createElement('img');image.className='stagePortrait';image.src='assets/portraits/'+portraits[i]+'.png';image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');b.append(image);b.onclick=()=>{selected=n;showedReward='';render();if(n===data.stageCleared+1&&!autoMode&&!isFighting)fight()};return b}).filter(Boolean));
+function open(){window.BattlePacks?.warm(true,true);active=true;save();selected=C.journeyContext(data).stage;page.hidden=false;page.dataset.active='true';document.body.dataset.journey='open';render();$('journeyBack').focus()}
+function leave(){stopMarkerWalk();if(markerHopAnimation){markerHopAnimation.cancel();markerHopAnimation=null;}markerArtKey="";markerLastTotal=-1;if(worldMapDialog.open)worldMapDialog.close();stopAuto();window.RootIdlePreview?.stop();window.Mage25?.stopPreview();active=false;window.GameMusic?.leaveJourney();stopSceneClock();page.hidden=true;page.dataset.active='false';document.body.dataset.journey='closed';$('view').focus()}
+function drawNodes(){const loc=C.journeyLocation(data),current=loc.stage,practice=loc.practice,portraits=C.journeyPortraits(C.journeyRound(data),loc.difficulty);$('routeLine').setAttribute('points',(journeyRegion==='water'?waterTrace():points).map(p=>p.join(',')).join(' '));
+ nodes.replaceChildren(...points.map((pt,i)=>{const n=i+1,cleared=!practice&&n<=data.stageCleared,avail=practice||n<=current,boss=n%5===0,b=document.createElement('button');if(cleared)return null;b.type='button';b.className='stageNode'+(boss?' boss':'')+(cleared?' passed':n===current?' current':'')+(n===selected?' selected':'');b.style.left=pt[0]+'%';b.style.top=pt[1]+'%';b.dataset.stage=n;const plan=C.journeyPlan(C.journeyRound(data),n,loc.difficulty);b.dataset.leader=String(portraits[i]);b.dataset.quality=String(plan.roster[plan.leaderIndex].quality);b.dataset.legend=String(plan.legend);b.disabled=!avail||isFighting||autoMode;b.setAttribute('aria-label',stageLabel(n)+' · '+J(cleared?'cleared':avail?'current':'locked')+(boss?' · '+J('boss'):''));if(practice||n===current){b.title=(practice?DW().practice:J('challenge'))+' '+stageLabel(n);b.setAttribute('aria-label',b.title)}const image=document.createElement('img');image.className='stagePortrait';image.src='assets/portraits/'+portraits[i]+'.png';image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');b.append(image);b.onclick=()=>{selected=n;showedReward='';render();if((practice||n===C.journeyContext(data).stage)&&!autoMode&&!isFighting)fight()};return b}).filter(Boolean));
 }
 
 const playerMarker=document.createElement('div');playerMarker.id='journeyPlayerMarker';playerMarker.hidden=true;playerMarker.setAttribute('role','img');
@@ -236,7 +243,7 @@ function setRealmGuests(region){
 }
 function updateDreamFoe(){if(!foeRoster.length)return;const id=foeRoster[(foeCursor++)%foeRoster.length];dreamFoe.dataset.creature=String(id);dreamFoeImg.src='assets/portraits/'+id+'.png?v=68';const upcoming=new Image();upcoming.src='assets/portraits/'+foeRoster[foeCursor%foeRoster.length]+'.png?v=68'}
 dreamFoe.addEventListener('animationiteration',e=>{if(e.animationName==='dreamFoeCycle'&&active&&data.idleSince&&!routeMotionPreference.matches&&!document.hidden&&!isFighting)updateDreamFoe()});
-dreamButton.onclick=()=>{if(!data.idleSince)$('jIdle').click()};dreamStop.onclick=()=>{if(data.idleSince)$('jIdle').click()};autoRune.onclick=toggleAuto;challengeRune.onclick=()=>{if(!isFighting&&!autoMode){selected=data.stageCleared+1;showedReward='';render();fight()}};
+dreamButton.onclick=()=>{if(!data.idleSince)$('jIdle').click()};dreamStop.onclick=()=>{if(data.idleSince)$('jIdle').click()};autoRune.onclick=toggleAuto;challengeRune.onclick=()=>{if(!isFighting&&!autoMode){selected=C.journeyLocation(data).practice?selected:C.journeyContext(data).stage;showedReward='';render();fight()}};
 // Visual RNG and a purely visual scroll phase; never touch loot RNG or the saved game.
 let sceneSeed=(Date.now()^(performance.now()*1000))>>>0||1;try{sceneSeed=crypto.getRandomValues(new Uint32Array(1))[0]||1}catch{}
 function sceneRandom(){sceneSeed^=sceneSeed<<13;sceneSeed^=sceneSeed>>>17;sceneSeed^=sceneSeed<<5;return (sceneSeed>>>0)/4294967296}
@@ -250,7 +257,7 @@ function setDreamRegion(region){
  const image=preloadDreamScene(region),ready=()=>{if(token!==sceneLoadToken||!image.naturalWidth)return;sceneReady=true;if(active)syncDreamScenery()};
  if(image.complete&&image.naturalWidth)ready();else image.addEventListener('load',ready,{once:true});
 }
-preloadDreamScene('forest');
+preloadDreamScene('water');
 
 function sceneAllowed(){return active&&!!data.idleSince&&!isFighting&&!document.hidden&&!routeMotionPreference.matches}
 function scenePaint(){dreamPanTrack.style.transform='translate3d('+(-scenePhase).toFixed(3)+'px,0,0)';dream.dataset.scenePhase=scenePhase.toFixed(3)}
@@ -281,7 +288,7 @@ function syncDream(){
   foeRoster=C.ALL.filter(n=>C.isOrdinary(n)&&n!==id&&C.tribeIndex(n)===(journeyRegion==='water'?1:0));foeCursor=(Math.max(0,id-25)*7)%Math.max(1,foeRoster.length);updateDreamFoe();
  }
  if(on&&!dreamLastIdle&&foeRoster.length)updateDreamFoe();dreamLastIdle=on;
- challengeRune.title=J('challenge')+' '+stageLabel(data.stageCleared+1);challengeRune.setAttribute('aria-label',challengeRune.title);challengeRune.querySelector('small').textContent=J('challenge');challengeRune.disabled=isFighting||autoMode;autoRune.setAttribute('aria-pressed',String(autoMode));autoRune.title=autoMode?w[6]:w[5];autoRune.setAttribute('aria-label',autoRune.title);autoRune.querySelector('small').textContent=autoMode?w[6]:w[5];autoRune.disabled=isFighting&&!autoMode;syncDreamScenery();
+ challengeRune.title=J('challenge')+' '+stageLabel(data.stageCleared+1);challengeRune.setAttribute('aria-label',challengeRune.title);challengeRune.querySelector('small').textContent=J('challenge');challengeRune.disabled=isFighting||autoMode;autoRune.setAttribute('aria-pressed',String(autoMode));autoRune.title=autoMode?w[6]:w[5];autoRune.setAttribute('aria-label',autoRune.title);autoRune.querySelector('small').textContent=autoMode?w[6]:w[5];autoRune.disabled=(isFighting&&!autoMode)||C.journeyLocation(data).practice;syncDreamScenery();
 }
 routeMotionPreference.addEventListener?.('change',()=>{if(active)syncDream()});
 window.addEventListener('resize',()=>{if(active)syncDream()},{passive:true});
@@ -333,7 +340,7 @@ harvestDialog.addEventListener('close',()=>{if(active)dreamButton.focus()});
 window.addEventListener('keydown',e=>{if(harvestDialog.open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();harvestDialog.close()}},true);
 
 function render(){if(!active)return;syncChapterMap();syncRepresentative();journeyBackLabel.textContent=journeyBackNames[lang]||journeyBackNames.en;journeyBackButton.setAttribute('aria-label',J('back'));journeyBackButton.title=journeyBackLabel.textContent;$('journeyTitle').textContent=J('title');$('journeyChapter').textContent=chapterLabel();drawNodes();refreshStats()}
-function refreshStats(){if(!active)return;syncChapterMap();syncRepresentative();syncPlayerMarker();refreshHarvest();updateWorldMap();journeyNumberText($('jLevel'),T('level')+' '+C.lv(data)+' · '+J('xp')+' '+(data.xp%100)+'/100');journeyNumberText($('jProgress'),data.stageCleared+'/20 · '+(roundWords[lang]||roundWords.en)[1]+' '+C.journeyTotal(data));$('jXPBar').style.width=(data.xp%100)+'%';updateFloatingStage(selected);
+function refreshStats(){if(!active)return;syncChapterMap();syncRepresentative();syncPlayerMarker();refreshHarvest();updateWorldMap();journeyNumberText($('jLevel'),T('level')+' '+C.lv(data)+' · '+J('xp')+' '+(data.xp%100)+'/100');journeyNumberText($('jProgress'),C.journeyLocation(data).chapterWins+'/200 · '+(roundWords[lang]||roundWords.en)[1]+' '+C.journeyTotal(data));$('jXPBar').style.width=(data.xp%100)+'%';updateFloatingStage(selected);
  $('jChallenge').textContent=isFighting?J('fighting'):(selected<=data.stageCleared?J('replay'):J('challenge'))+' · '+stageLabel(selected);$('jChallenge').disabled=isFighting||autoMode;autoUI();
  $('jIdle').textContent=data.idleSince?T('idleStop'):T('idleStart');$('jIdleLabel').textContent=(data.idleSince?J('idleOn'):J('idleOff'))+' · '+T('idleRate');
  $('jBattleStatus').textContent=showedReward||(isFighting?J('fighting'):J('battle'));arena.classList.toggle('fighting',isFighting);arena.classList.toggle('idleLoop',!isFighting&&!!data.idleSince);page.dataset.stage=String(selected);page.dataset.cleared=String(data.stageCleared);page.dataset.round=String(C.journeyRound(data));page.dataset.total=String(C.journeyTotal(data));syncDream()
@@ -342,10 +349,10 @@ function refreshStats(){if(!active)return;syncChapterMap();syncRepresentative();
 // start the already-preloaded soundtrack in the existing, activated document.
 function fight(){
  window.RootIdlePreview?.stop();window.Mage25?.stopPreview();
- if(isFighting||selected!==data.stageCleared+1)return;
- save();try{sessionStorage.setItem(RETURN_KEY,String(selected));sessionStorage.setItem(ROUND_KEY,String(C.journeyRound(data)))}catch{}
+ if(isFighting||modeSelectionPending)return;const expected=C.journeyContext(data,selected);if(!expected.practice&&selected!==expected.stage)return;
+ save();const live=C.loadPersisted(localStorage),context=C.journeyContext(live,selected);if(JSON.stringify(expected)!==JSON.stringify(context)){data=live;selected=context.stage;header();render();return}data=live;try{sessionStorage.setItem(RETURN_KEY,String(context.stage));sessionStorage.setItem(ROUND_KEY,String(context.round));sessionStorage.setItem(CONTEXT_KEY,JSON.stringify(context))}catch{return}
  isFighting=true;stopSceneClock();battleStartTotal=C.journeyTotal(data);autoUI();
- window.GameMusic?.enterBattle();
+ window.GameMusic?.enterBattle(context.region);
  battleFrame=document.createElement('iframe');battleFrame.id='challengeFrame';
  battleFrame.title=J('challenge');battleFrame.allow='autoplay';battleFrame.src=BATTLE_URL;
  battleFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#33432c';
@@ -365,13 +372,13 @@ function returnFromBattle(autoComplete=false,winner=null){
  const app=document.getElementById('app');app.inert=false;app.style.visibility='';
  try{history.replaceState(null,'','#journey')}catch{}
  restoreJourney();
- if(shouldContinue&&active&&C.journeyTotal(data)===before+1){
+ if(shouldContinue&&active&&!C.journeyLocation(data).practice&&C.journeyTotal(data)===before+1){
   selected=data.stageCleared+1;autoUI();window.BattleNav?.onReturn(true);
   autoNext=setTimeout(()=>{autoNext=0;if(autoMode&&active&&!isFighting){selected=data.stageCleared+1;fight()}},1150);
  }else{autoMode=false;window.BattleNav?.onReturn(false);autoUI();if(active&&!isFighting)refreshStats()}
 }
 window.addEventListener('popstate',()=>{if(battleFrame)returnFromBattle()});
-function restoreJourney(){try{data=C.loadPersisted(localStorage,'mengbeast-city-v2-state');header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY);sessionStorage.removeItem(ROUND_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=data.stageCleared+1;render()}
+function restoreJourney(){try{data=C.loadPersisted(localStorage,'mengbeast-city-v2-state');header()}catch{}let remembered;try{remembered=sessionStorage.getItem(RETURN_KEY);if(remembered!==null)sessionStorage.removeItem(RETURN_KEY);sessionStorage.removeItem(ROUND_KEY);sessionStorage.removeItem(CONTEXT_KEY)}catch{}if(!remembered){if(location.hash==='#journey')open();return;}const n=Math.floor(Number(remembered));if(!Number.isFinite(n)||n<1)return;open();selected=C.journeyLocation(data).practice?Math.max(1,Math.min(20,n)):C.journeyContext(data).stage;render()}
 window.addEventListener('pageshow',restoreJourney);
 $('jAlly1').onclick=()=>{const a=$('jAlly1'),id=Number(a.dataset.creature);window.Mage25?.stopPreview();window.RootIdlePreview?.stop();if(id===26)window.RootIdlePreview?.play(a,'right',true);else if(id===25&&!a.dataset.form)window.Mage25?.playPreview(a,'icon',true);else a.animate([{transform:"scale(1)"},{transform:"translateY(-5px) scale(1.06)"},{transform:"scale(1)"}],{duration:600,easing:"ease-in-out"});};$('jAlly2').onclick=()=>{window.RootIdlePreview?.stop();window.Mage25?.playPreview($('jAlly2'),'icon',true)};$('journeyBack').onclick=leave;$('jChallenge').onclick=fight;$('jAutoChallenge').onclick=toggleAuto;$('jIdle').onclick=async()=>{if(journeyIdlePending)return;journeyIdlePending=true;const action=data.idleSince?'stop':'start';dreamButton.disabled=dreamStop.disabled=true;$('jIdle').disabled=true;try{const r=await requestIdleAction(action);if(r&&r.performed&&action==='stop'&&r.result?.endedAt&&active)showHarvest(r.result)}finally{journeyIdlePending=false;$('jIdle').disabled=false;if(active)refreshStats()}};
 window.Mage25?.ready.then(ok=>{if(ok&&!$('jAlly2').dataset.playing){const src=window.Mage25.staticIcon();if(src)$('jAlly2').src=src}});

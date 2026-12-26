@@ -1,0 +1,36 @@
+#battleReportOrb.battleReportOrb{position:absolute;right:8px;top:calc(91px + env(safe-area-inset-top,0px));z-index:12;width:54px;height:54px;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;box-shadow:none;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.battleReportOrb img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 3px #263f35aa);pointer-events:none}
+#battleReportOrb:active img{transform:scale(.93)}#battleReportOrb:focus-visible{outline:2px solid #ffedbb;outline-offset:0;border-radius:50%}
+#battleReportOrb[data-has-report=false]{opacity:.72}
+@media(max-width:350px){#battleReportOrb.battleReportOrb{width:49px;height:49px;right:6px;top:calc(88px + env(safe-area-inset-top,0px))}}
+.battleReportDialog{box-sizing:border-box;width:min(100vw,550px);height:100dvh;max-width:100vw;max-height:100dvh;padding:0;border:1px solid #b8a56d;border-radius:16px;margin:auto;color:#f5e9cb;background:linear-gradient(165deg,#253e32f8,#172820fa 54%,#332826f8);box-shadow:0 8px 38px #141d17c9;overflow:hidden;font-family:inherit}
+.battleReportDialog::backdrop{background:#142619b8}
+.battleReportHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(7px + env(safe-area-inset-top,0px)) 12px 4px;border-bottom:1px solid #a9a36a55;background:#2c4539dc}
+.battleReportHeader h2{font-weight:850;font-size:22px;color:#ffe9a9;margin:0;line-height:1.15}
+.battleReportClose{width:44px;height:44px;min-width:44px;border:1px solid #bca476;background:#3d5741;color:#fff1c6;border-radius:12px;font-size:23px;font-weight:800;cursor:pointer}
+.battleReportBody{overflow-y:auto;overflow-x:hidden;max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px));padding:9px 10px calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b5b97d88 transparent}
+.battleReportTabs,.battleReportMetricTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px}
+.battleReportMetricTabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.battleReportPill{min-height:44px;min-width:0;border:1px solid #8a966d;background:#263a31;color:#e3e7c4;border-radius:10px;padding:4px 5px;font-size:clamp(10px,3vw,13px);line-height:1.2;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.battleReportPill[aria-pressed=true]{background:#6d7850;color:#fff2bb;border-color:#e5c66d;box-shadow:inset 0 0 6px #f3dda02f}
+.battleReportContext{font-size:12px;color:#e4d5a5;text-align:center;margin:6px 0 8px;font-weight:700}
+.battleReportHistory{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 0 8px;scrollbar-width:thin}.battleReportHistory .battleReportPill{min-width:135px;max-width:190px;flex:none;scroll-snap-align:start}
+.battleReportTeam{border:1px solid #90a67561;border-radius:10px;margin:7px 0 10px;overflow:hidden;background:#334a3888}.battleReportTeam.enemy{border-color:#bd796c82;background:#50393770}
+.battleReportTeamHead{display:flex;justify-content:space-between;align-items:center;padding:7px 9px 5px;background:#48634688;color:#f3eec9}.battleReportTeam.enemy .battleReportTeamHead{background:#76504b88}
+.battleReportTeamHead strong{font-size:15px;font-weight:850}.battleReportOutcome{font-size:12px;font-weight:800;color:#ffe9b0}
+.battleReportMetricHead,.battleReportRow{display:grid;grid-template-columns:minmax(77px,1.08fr) repeat(3,minmax(0,1fr));gap:5px;align-items:center}
+.battleReportMetricHead{padding:3px 6px;font-size:11px;color:#dfdcae;text-align:center;font-weight:750;line-height:1.1}
+.battleReportRow{min-height:48px;border-top:1px solid #bfc9a01e;padding:5px 6px}
+.battleReportIdentity{display:flex;align-items:center;min-width:0;gap:3px}
+.battleReportArt{width:33px;height:33px;flex:none;border:1px solid #a99d76;background:#656d50;border-radius:7px;display:grid;place-items:center;overflow:hidden}.battleReportArt.q-1{border-color:#9ac475;background:#557f54}.battleReportArt.q-2{border-color:#c9a4e9;background:#74638a}.battleReportArt.q-3{border-color:#f4cf79;background:#91753e}
+.battleReportArt img{width:100%;height:100%;object-fit:contain;display:block}
+.battleReportName{min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.15}.battleReportName b{font-size:clamp(9px,2.7vw,12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff1cb}.battleReportName small{font-size:10px;color:#d3d9b4}
+.battleReportMetric{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.battleReportValue{font-size:clamp(10px,3.2vw,13px);font-weight:800;text-align:right;color:#fff5db;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battleReportLead{font-size:8px;color:#f8cb60;font-style:normal;margin-right:2px}
+.battleReportBar{height:7px;border-radius:5px;background:#182c274f;overflow:hidden}.battleReportBar i{height:100%;display:block;border-radius:5px;background:linear-gradient(90deg,#9e604b,#f1a06a);box-shadow:inset 0 1px 2px #fff5dd55}.metric-1 .battleReportBar i{background:linear-gradient(90deg,#8c789c,#c5a4d5)}.metric-2 .battleReportBar i{background:linear-gradient(90deg,#638d65,#aeca78)}
+.battleReportEmpty{padding:24px;text-align:center;color:#d8d3b1}
+.battleReportLegend{display:block;font-size:11px;color:#c7ccb0;margin:5px 2px;text-align:left;line-height:1.4}
+#modal .battleResultFooter #score,#modal .battleResultFooter #battlePetXPInfo{display:none!important}
+#modal:has(#battleHarvest:not([hidden])) .battleResultFooter #battleXPInfo{display:none!important}
+@media(max-width:350px){.battleReportBody{padding-inline:6px}.battleReportMetricHead,.battleReportRow{grid-template-columns:minmax(73px,1.08fr) repeat(3,minmax(0,1fr));gap:3px;padding-inline:4px}.battleReportArt{width:30px;height:30px}.battleReportValue{font-size:11px}}

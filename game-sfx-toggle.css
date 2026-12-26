@@ -1,0 +1,12 @@
+/* Independent game-effect master; no change to soundtrack or OS volume. */
+.gameSfxToggle{width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;border:0;padding:3px;background:transparent;pointer-events:auto;flex:none;cursor:pointer;box-shadow:none;position:relative}
+.gameSfxToggle svg{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 2px #292216a0);pointer-events:none}
+.gameSfxSlash{display:none}.gameSfxToggle[aria-pressed=false] svg{filter:grayscale(.7) brightness(.82) drop-shadow(0 2px 2px #29221680)}.gameSfxToggle[aria-pressed=false] .gameSfxSlash{display:block;filter:none}
+.gameSfxToggle:focus-visible{outline:2px solid #e5ce88;outline-offset:-2px;border-radius:10px}.gameSfxToggle:active svg{transform:scale(.94)}
+.windSkillShell .top{position:relative}.gameSfxToggle.gameSfxSkill{position:absolute;right:2px;top:2px;z-index:4}.gameSfxSkill svg{filter:drop-shadow(0 1px 1px #695b46)}
+@media(max-width:360px){#head .headActions .gameSfxToggle svg{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.gameSfxToggle:active{transform:none}}
+#midControls{position:relative}#midControls .gameSfxBattle{position:absolute;left:-44px;top:0;z-index:5;touch-action:manipulation}#midControls .gameSfxBattle svg{width:32px;height:32px}
+@media(prefers-reduced-motion:reduce){.gameSfxToggle:active svg{transform:none}}
+
+.gameSfxHint{pointer-events:none;position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);font:700 10px/1.1 system-ui,sans-serif;white-space:nowrap;color:#fff1bf;text-shadow:0 1px 2px #342c24,1px 0 2px #342c24;z-index:1}.gameSfxHint:empty{display:none}.gameSfxSkill .gameSfxHint{color:#315949;text-shadow:0 1px 1px #fff8de}.gameSfxToggle[data-pending=true] .gameSfxSlash{display:none}.gameSfxToggle[data-pending=true] svg{filter:drop-shadow(0 2px 2px #292216a0)}

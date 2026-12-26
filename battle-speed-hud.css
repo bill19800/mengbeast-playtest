@@ -306,3 +306,6 @@ body.compactDeployRoster #roster .hero.q-3::before,body.compactDeployRoster #ros
 }
 
 body[data-phase=run][data-city-host=true] #returnCity{display:grid!important}
+
+/* user-105-no-redundant-result-city: keep arena return and main navigation available */
+#modal .battleResultActions #resultCity{display:none!important}

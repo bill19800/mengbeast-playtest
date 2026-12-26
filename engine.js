@@ -38,6 +38,7 @@ const eliteCooldown={fighter:6.5,tank:8.4,mage:7.9,heal:7.4,support:7.9};
 const skillScale=u=>u.eliteSpecies?1.57:u.ordinary?1.48:1.65;
 const splashScale=u=>u.eliteSpecies?.37:u.ordinary?.30:.45;
 const splashRadius=u=>u.eliteSpecies?110:u.ordinary?100:120;
+{const id=47;defs.push({id,name:CN?.name(id,'zh')||'Breezebud',role:'support',profileRef:id,hp:90,atk:20,range:390,spd:185,domain:'air',airborne:true})}
 const defaultParty=[25,27,28,26,29],rosterDefs=defs.filter(d=>!d.enemyOnly).sort((a,b)=>a.id-b.id);
 const enemies=[
  {id:37,name:'暖焰术士',role:'mage',hp:111,atk:22,range:300,spd:160},
@@ -46,19 +47,19 @@ const enemies=[
  {id:40,name:'熔火战士',role:'fighter',hp:140,atk:24,range:80,spd:230},
  {id:42,name:'焰花兽',role:'mage',hp:108,atk:20,range:280,spd:174}
 ];
-const roleCN={assassin:'刺客',mage:'法师',fighter:'战士',tank:'坦克',heal:'治疗'};
+const roleCN={support:'风旋策应师',assassin:'刺客',mage:'法师',fighter:'战士',tank:'坦克',heal:'治疗'};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const alive=u=>u.hp>0;
-const roleSkillCosts={25:{vine:18,burst:22,tree:58},26:{charge:14,sweep:18,slam:58},27:{heal:10,greater:36},28:{dive:18,guard:16,palm:55},29:{silk:25,guard:18,roll:16},30:{guard:14,cleanse:22,ultimate:52},32:{dash:16,tail:24,retreat:16,ultimate:58}};
+const roleSkillCosts={25:{vine:18,burst:22,tree:58},26:{charge:14,sweep:18,slam:58},27:{heal:10,greater:36},28:{dive:18,guard:16,palm:55},29:{silk:25,guard:18,roll:16},30:{guard:14,cleanse:22,ultimate:52},32:{dash:16,tail:24,retreat:16,ultimate:58},47:{tailwind:18,gust:22,guard:24,field:60}};
 function canSpend(u,kind){return !u.statBlock||u.energy+1e-8>=(roleSkillCosts[u.id]?.[kind]??({generic:18,heal:10,greater:36}[kind]||0))}
 function spendResource(u,kind){if(!canSpend(u,kind))return false;if(u.statBlock)u.energy=Math.max(0,u.energy-(roleSkillCosts[u.id]?.[kind]??({generic:18,heal:10,greater:36}[kind]||0)));return true}
 function addEnergy(u,n){if(u.statBlock)u.energy=clamp(u.energy+n,0,u.statBlock.resourceMax)}
 function basicRecovery(u,skill){if(!u.statBlock||skill)return;const a=u.assassinAct||u.rootAct||u.barkAct||u.mageAct||u.supportAct||(u.leaf?.kind!=='hover'?u.leaf:null);const kind=a?.kind;if(kind&&!['double','bash','basic','pollen'].includes(kind))return;if(a&&a===u.lastBasicGain)return;if(a)u.lastBasicGain=a;addEnergy(u,u.statBlock.energy==='rage'?(u.role==='tank'?7:8):4)}
 function ccDuration(s,v,kind,sec){if(!v.statBlock)return sec;const prev=v.ccHistory?.[kind],n=prev&&s.time-prev.at<6?Math.min(2,prev.n+1):0;v.ccHistory||(v.ccHistory={});v.ccHistory[kind]={at:s.time,n};return sec*(1-v.statBlock.cc)*[1,.65,.35][n]}
 function configureUnit(d,team,profile){if(!M||!profile)return null;const role=M.roles.find(r=>r.id===(d.profileRef||d.id))||M.roles.find(r=>r.id===({mage:25,heal:27,fighter:26,tank:29})[d.role]);if(!role)return null;
- let b=M.derive(role,clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0]);if(team===1&&profile.encounter){for(const k of ['pdr','mdr','cc','evade'])b[k]*=profile.defScale;b.regen*=profile.resourceScale;b.resourceStart=Math.round(b.resourceStart*profile.resourceScale)}
+ let b=M.derive(role,clamp(Math.floor(profile.quality)||0,d.id===90?3:d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),profile.level||1,profile.alloc||[0,0,0,0,0,0],team===0?profile:null);if(team===1&&profile.encounter){for(const k of ['pdr','mdr','cc','evade'])b[k]*=profile.defScale;b.regen*=profile.resourceScale;b.resourceStart=Math.round(b.resourceStart*profile.resourceScale)}
  if(team===0&&d.id===25&&profile.breakthrough==="crystal-resonance")b={...b,hp:Math.round(b.hp*1.05),matk:b.matk*1.08,regen:b.regen*1.08};
- return {...b,energy:role.energy,quality:clamp(Math.floor(profile.quality)||0,d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),roleId:role.id};
+ return {...b,energy:role.energy,quality:clamp(Math.floor(profile.quality)||0,d.id===90?3:d.eliteSpecies?2:0,d.ordinary&&!d.eliteSpecies?2:3),roleId:role.id};
 }
 function unit(d,team,i,profile=null,region="forest"){
  region=regionFor(region);const nav=navForRegion(region),safeSlots=slotsFor(region);
@@ -87,27 +88,72 @@ function encounterUnits(enc,region="forest"){
  return enc.members.map((m,i)=>unit(registry[i],1,i,m.profile,region))
 }
 function updateJourneyEnemies(s,enc){if(s.phase!=='deploy')return false;if(enc?.region&&regionFor(enc.region)!==s.region)return false;const next=encounterUnits(enc,s.region);if(!next)return false;const old=s.units.filter(u=>u.team===1);for(const u of next){const a=old.find(v=>v.id===u.id);if(a){u.x=a.x;u.y=a.y;u.face=a.face}}s.units=s.units.filter(u=>u.team===0).concat(next);s.profiles.journeyEncounter=enc;return true}
-function create(seed=(Math.random()*4294967295)>>>0,party=defaultParty,profiles=null){if(!validParty(party))party=defaultParty;const region=regionFor(profiles?.region||profiles?.journeyEncounter?.region);if(region==="water"&&!WATER_NAV)throw Error("Water terrain unavailable");const journeyFoes=profiles?.journeyEncounter?encounterUnits(profiles.journeyEncounter,region):null;if(profiles?.journeyEncounter&&!journeyFoes)throw Error("Invalid chapter enemy encounter");return {profiles,region,rng:seed||29,silkLinks:[],barkEffects:[],leafEffects:[],leafDrops:[],supportEffects:[],flowerEffects:[],mageEffects:[],mageSounds:[],assassinEffects:[],assassinLog:[],units:party.map((id,i)=>unit(defs.find(d=>d.id===id),0,i,profiles?(profiles[id]||{quality:0,level:1}):null,region)).concat(journeyFoes||enemies.map((d,i)=>unit(d,1,i,profiles?{quality:0,level:Math.max(1,Math.min(80,profiles.enemyLevel||1))}:null,region))),phase:'deploy',time:0,realTime:0,timeScale:1,speed:1,simCarry:0,ultimate:null,cracks:[],frame:0,selected:'0-'+party[0],retired:[],events:[],fx:[],log:['战前布阵：敌我双方可在各自三分之一区域自由排位。中央禁止放置。'],winner:null,stats:{damage:0,healed:0,retreats:0,intercepts:0,guarded:0,stationaryHeals:0,remoteMicroSteps:0,remoteMicroDistance:0,healerAttacks:0,healerDamage:0,enemyHealerAttacks:0,meleeHits:0,meleeMisses:0,vineRoots:0,mageBasicHits:0,mageVineHits:0,mageBurstHits:0,mageTreeCasts:0,mageTreeHits:0,rootDoubleHits:0,rootSweeps:0,rootCharges:0,rootSlams:0,rootEmpowers:0,barkPulls:0,barkPulled:0,barkTauntHits:0,barkBlocks:0,barkRolls:0,barkRollHits:0,barkBashes:0,barkStacks:0,barkMitigated:0,leafBlades:0,leafBladesHit:0,palmCasts:0,palmEnemyHits:0,palmFriendlyHits:0,palmFriendlyDamage:0,palmEnemyDamage:0,palmMisses:0,leafDives:0,leafDivesHit:0,leafGuards:0,leafBlocks:0,leafUltimates:0,leafUltimateHits:0,leafHits:0,leafMisses:0,leafInterrupted:0,leafDrops:0,supportGuards:0,supportCleanse:0,supportUltimates:0,supportAbsorbed:0,supportPollen:0,assassinBasicHits:0,assassinDashCasts:0,assassinDashHits:0,assassinTailCasts:0,assassinTailHits:0,assassinTailLocks:0,assassinRetreatCasts:0,assassinRetreatCompleted:0,assassinUltimateCasts:0,assassinUltimateHits:0,assassinInterrupted:0,assassinMisses:0,assassinTravelDistance:0,slowSeconds:0,autoSkills:0,skillsByRole:{mage:0,fighter:0,tank:0,heal:0,assassin:0}}}}
+function create(seed=(Math.random()*4294967295)>>>0,party=defaultParty,profiles=null){if(!validParty(party))party=defaultParty;const region=regionFor(profiles?.region||profiles?.journeyEncounter?.region);if(region==="water"&&!WATER_NAV)throw Error("Water terrain unavailable");const journeyFoes=profiles?.journeyEncounter?encounterUnits(profiles.journeyEncounter,region):null;if(profiles?.journeyEncounter&&!journeyFoes)throw Error("Invalid chapter enemy encounter");return {profiles,region,rng:seed||29,silkLinks:[],barkEffects:[],leafEffects:[],leafDrops:[],supportEffects:[],flowerEffects:[],mageEffects:[],mageSounds:[],assassinEffects:[],assassinLog:[],breezeEffects:[],breezeLog:[],units:party.map((id,i)=>unit(defs.find(d=>d.id===id),0,i,profiles?(profiles[id]||{quality:0,level:1}):null,region)).concat(journeyFoes||enemies.map((d,i)=>unit(d,1,i,profiles?{quality:0,level:Math.max(1,Math.min(80,profiles.enemyLevel||1))}:null,region))),phase:'deploy',time:0,realTime:0,timeScale:1,speed:1,simCarry:0,ultimate:null,cracks:[],frame:0,selected:'0-'+party[0],retired:[],events:[],fx:[],log:['战前布阵：敌我双方可在各自三分之一区域自由排位。中央禁止放置。'],winner:null,stats:{damage:0,healed:0,retreats:0,intercepts:0,guarded:0,stationaryHeals:0,remoteMicroSteps:0,remoteMicroDistance:0,healerAttacks:0,healerDamage:0,enemyHealerAttacks:0,meleeHits:0,meleeMisses:0,vineRoots:0,mageBasicHits:0,mageVineHits:0,mageBurstHits:0,mageTreeCasts:0,mageTreeHits:0,rootDoubleHits:0,rootSweeps:0,rootCharges:0,rootSlams:0,rootEmpowers:0,barkPulls:0,barkPulled:0,barkTauntHits:0,barkBlocks:0,barkRolls:0,barkRollHits:0,barkBashes:0,barkStacks:0,barkMitigated:0,leafBlades:0,leafBladesHit:0,palmCasts:0,palmEnemyHits:0,palmFriendlyHits:0,palmFriendlyDamage:0,palmEnemyDamage:0,palmMisses:0,leafDives:0,leafDivesHit:0,leafGuards:0,leafBlocks:0,leafUltimates:0,leafUltimateHits:0,leafHits:0,leafMisses:0,leafInterrupted:0,leafDrops:0,supportGuards:0,supportCleanse:0,supportUltimates:0,supportAbsorbed:0,supportPollen:0,assassinBasicHits:0,assassinDashCasts:0,assassinDashHits:0,assassinTailCasts:0,assassinTailHits:0,assassinTailLocks:0,assassinRetreatCasts:0,assassinRetreatCompleted:0,assassinUltimateCasts:0,assassinUltimateHits:0,assassinInterrupted:0,assassinMisses:0,assassinTravelDistance:0,slowSeconds:0,autoSkills:0,skillsByRole:{mage:0,fighter:0,tank:0,heal:0,assassin:0,support:0}}}}
 function teamStats(s,u){if(u?.team!==1)return s.stats;if(!s.enemyStats){s.enemyStats=Object.fromEntries(Object.entries(s.stats).map(([k,v])=>[k,typeof v==="number"?0:Object.fromEntries(Object.keys(v).map(q=>[q,0]))]))}return s.enemyStats}
 function log(s,m){s.log.unshift(m);s.log=s.log.slice(0,7)}
 function evt(s,e){s.events.push({...e,age:0});if(s.events.length>30)s.events.shift()}
 function nearest(u,list){return list.reduce((a,b)=>!a||dist(u,b)<dist(u,a)?b:a,null)}
 function direction(u,x,y){const dx=x-u.x,dy=y-u.y;if(Math.abs(dx)+Math.abs(dy)<.1)return;u.face=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up'}
-function move(u,x,y,dt,speed=1){if((u.root||0)>0||(u.palmPress||0)>0){u.moving=false;return false}const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<8)return false;const step=Math.min(d,u.spd*dt*speed);
+function breezeMoveScale(u){return (u.breezeBuff?.speed>0?1+WIND_SUPPORT_RULES.speedBoost:1)*((u.breezeBuff?.slow>0||u.breezeBuff?.fieldSlow>0)?1-WIND_SUPPORT_RULES.slow:1)}
+function basicAttackSpeed(u){return (u.statBlock?.attackSpeed||1)*(u.breezeBuff?.speed>0?1+WIND_SUPPORT_RULES.speedBoost:1)}
+function move(u,x,y,dt,speed=1){if((u.root||0)>0||(u.palmPress||0)>0){u.moving=false;return false}const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<8)return false;const step=Math.min(d,u.spd*dt*speed*breezeMoveScale(u));
  const nav=navForUnit(u);if(nav){const a=nav.walk(u,x,y,step);if(!a){u.moving=false;return false}direction(u,a.x,a.y);u.walkDistance=(u.walkDistance||0)+a.distance;u.moving=true;return true}
  direction(u,x,y);u.walkDistance=(u.walkDistance||0)+step;forceGround(u,u.x+dx/d*step,u.y+dy/d*step);u.moving=true;return true;}
-function takeDamage(s,v,dmg,type='physical'){
+function damageDomainMultiplier(u,v){const a=u?.domain==='air'||u?.airborne?'air':'ground',b=v?.domain==='air'||v?.airborne?'air':'ground';if(a===b)return 1;return (b==='air'&&u?.antiAir===true||b==='ground'&&u?.antiGround===true)?1:.30}
+
+// Match telemetry is deliberately out-of-band: no RNG, AI, rewards, state
+// serialization, positions, cooldowns or combat values depend on these records.
+const matchTelemetry=new WeakMap();
+const matchFields=['damageDealt','damageReceived','friendlyDamage','friendlyDamageReceived','healing','healingReceived','shieldAbsorbed','shieldProvidedAbsorbed','damagePrevented','damagePreventedReceived','controlSeconds','controlReceivedSeconds','friendlyControlSeconds','aidUptimeSeconds','damageRedirected','kills','friendlyKills','aliveSeconds','unattributedDamageReceived','unattributedHealingReceived','unattributedShieldAbsorbed'];
+function matchNewRow(u){const r={key:u.key,id:u.id,team:u.team,enemyOnly:!!u.enemyOnly,aid:new Set()};for(const k of matchFields)r[k]=0;return r}
+function matchBook(s){let m=matchTelemetry.get(s);if(!m){m={rows:new Map(),timers:new Map(),shields:new Map(),hots:new Map(),burns:new Map(),teamControl:[0,0],teamAid:[new Set(),new Set()]};matchTelemetry.set(s,m)}for(const u of s.units||[])if(!m.rows.has(u.key))m.rows.set(u.key,matchNewRow(u));return m}
+function matchRow(s,u){if(!u)return null;const key=typeof u==='string'?u:u.key;return matchBook(s).rows.get(key)||null}
+function matchAid(s,source,target){const a=matchRow(s,source),b=matchRow(s,target);if(!a||!b||a.team!==b.team||a.key===b.key)return;a.aid.add(b.key);matchBook(s).teamAid[a.team]?.add(b.key)}
+function matchHP(s,source,target,hp,killed){if(!(hp>0))return;const t=matchRow(s,target),a=matchRow(s,source);if(!t)return;t.damageReceived+=hp;if(!a){t.unattributedDamageReceived+=hp;return}if(a.team===t.team){a.friendlyDamage+=hp;t.friendlyDamageReceived+=hp;if(killed)a.friendlyKills++}else{a.damageDealt+=hp;if(killed)a.kills++}}
+function matchHeal(s,source,target,hp){if(!(hp>0))return;const t=matchRow(s,target),a=matchRow(s,source);if(!t)return;t.healingReceived+=hp;if(a){a.healing+=hp;matchAid(s,source,target)}else t.unattributedHealingReceived+=hp}
+function matchPrevent(s,source,target,before,after){const capacity=Math.max(0,target.hp)+Math.max(0,target.shield||0)+Math.max(0,target.supportShield||0),saved=Math.max(0,Math.min(capacity,before)-Math.min(capacity,after));if(!saved)return;const t=matchRow(s,target),a=matchRow(s,source);if(t)t.damagePreventedReceived+=saved;if(a){a.damagePrevented+=saved;matchAid(s,source,target)}}
+function matchRedirect(s,guard,protectedUnit,hp){if(hp>0){const r=matchRow(s,guard);if(r)r.damageRedirected+=hp;matchAid(s,guard,protectedUnit)}}
+function matchShieldQueue(s,v,kind,before){const m=matchBook(s),id=v.key+'|'+kind;let arr=m.shields.get(id)||[];m.shields.set(id,arr);let total=arr.reduce((n,a)=>n+a.amount,0),trim=Math.max(0,total-before);while(trim>1e-9&&arr.length){const n=Math.min(trim,arr[0].amount);arr[0].amount-=n;trim-=n;if(arr[0].amount<1e-9)arr.shift()}if(total<before)arr.push({source:null,amount:before-total});return arr}
+function matchShieldGrant(s,source,v,kind,before,after){const q=matchShieldQueue(s,v,kind,Math.max(0,before||0)),added=Math.max(0,(after||0)-(before||0));if(added>0){const a=matchRow(s,source);q.push({source:a?.key||null,amount:added})}}
+function matchShieldAbsorb(s,v,kind,before,amount){if(!(amount>0))return;const t=matchRow(s,v);if(!t)return;t.shieldAbsorbed+=amount;const q=matchShieldQueue(s,v,kind,Math.max(0,before||0));let left=amount;while(left>1e-9&&q.length){const n=Math.min(left,q[0].amount),a=matchRow(s,q[0].source);if(a){a.shieldProvidedAbsorbed+=n;matchAid(s,a.key,v)}else t.unattributedShieldAbsorbed+=n;q[0].amount-=n;left-=n;if(q[0].amount<1e-9)q.shift()}if(left>0)t.unattributedShieldAbsorbed+=left}
+// Status ownership is an observation window bounded by the actual engine timer.
+// Same-source/target concurrent effects union (max duration within each tick),
+// distinct targets sum to target-seconds. Team union also removes source overlap.
+function matchTimer(s,source,v,kind,duration,replace=false){if(!source||!(duration>0)||!v)return;const a=matchRow(s,source),t=matchRow(s,v);if(!a||!t)return;const m=matchBook(s),id=v.key+'|'+kind;let bucket=m.timers.get(id);if(!bucket||replace){bucket={target:v.key,kind,sources:new Map()};m.timers.set(id,bucket)}bucket.sources.set(a.key,Math.max(bucket.sources.get(a.key)||0,duration))}
+function matchTimerValue(v,kind){if(kind==='taunt')return v.taunt?.left||0;if(kind==='slow'||kind==='fieldSlow'||kind==='speed'||kind==='guard')return v.breezeBuff?.[kind]||0;return v[kind]||0}
+function matchTimerSource(s,v,kind){const b=matchBook(s).timers.get(v.key+'|'+kind);if(!b||!(matchTimerValue(v,kind)>0))return null;let best=null,remaining=0;for(const [k,r] of b.sources)if(r>remaining){best=k;remaining=r}return best}
+function matchTick(s,dt){if(!(dt>0))return;const m=matchBook(s),units=new Map(s.units.map(u=>[u.key,u])),control=new Map(),aid=new Map(),incoming=new Map(),team=new Map();const put=(map,key,d)=>map.set(key,Math.max(map.get(key)||0,d));
+ for(const u of s.units)if(alive(u))m.rows.get(u.key).aliveSeconds+=dt;
+ for(const [k,b] of m.timers){const v=units.get(b.target),t=m.rows.get(b.target),actual=v&&alive(v)?matchTimerValue(v,b.kind):0;if(!(actual>0)){m.timers.delete(k);continue}
+  const helpful=b.kind==='speed'||b.kind==='guard';
+  for(const [source,remaining] of b.sources){const a=m.rows.get(source),d=Math.min(dt,actual,remaining);if(a&&t&&d>0&&(b.kind!=='taunt'||v.taunt?.key===source)){const same=a.team===t.team;if(helpful){if(same&&a.key!==t.key){put(aid,source+'|'+t.key,d);matchAid(s,source,t.key)}}else if(!same){put(control,source+'|'+t.key,d);put(incoming,t.key,d);put(team,a.team+'|'+t.key,d)}else if(a.key!==t.key)put(control,'friendly:'+source+'|'+t.key,d)}
+   const left=remaining-dt;if(left>1e-9)b.sources.set(source,left);else b.sources.delete(source)
+  }if(!b.sources.size)m.timers.delete(k)
+ }
+ for(const [k,d] of control){const source=k.split('|')[0];if(source.startsWith('friendly:'))m.rows.get(source.slice(9)).friendlyControlSeconds+=d;else m.rows.get(source).controlSeconds+=d}
+ for(const [k,d] of incoming)m.rows.get(k).controlReceivedSeconds+=d;
+ for(const [k,d] of aid)m.rows.get(k.split('|')[0]).aidUptimeSeconds+=d;
+ for(const [k,d] of team){const side=Number(k.split('|')[0]);m.teamControl[side]+=d}
+}
+function matchStatistics(s,lockedInstances={}){
+ const m=matchBook(s),round=x=>Math.round(x*1000)/1000,units=[...m.rows.values()].map(r=>{const u=s.units.find(v=>v.key===r.key),instance=r.team===0?(lockedInstances?.[r.key]??lockedInstances?.[r.id]??null):null,out={key:r.key,id:r.id,speciesId:r.id,team:r.team,enemyOnly:r.enemyOnly,instance,name:u?.name??null,quality:u?.statBlock?.quality??null,level:u?.statBlock?.level??null,form:u?.form??null,alive:!!u&&alive(u),hp:u?.hp??null,maxhp:u?.maxhp??null,aidTargets:r.aid.size,aidTargetKeys:[...r.aid].sort()};for(const k of matchFields)out[k]=round(r[k]);return out});
+ const teams=[0,1].map(team=>{const rows=units.filter(r=>r.team===team),out={team,aidTargets:m.teamAid[team].size,aidTargetKeys:[...m.teamAid[team]].sort(),units:rows.length};for(const k of matchFields)out[k]=round(rows.reduce((n,r)=>n+r[k],0));out.controlSeconds=round(m.teamControl[team]);return out});
+ return {duration:round(Math.max(0,s.time||0)),winner:s.winner??null,phase:s.phase,units,teams,definitions:{damageDealt:'Effective enemy HP only, excluding overkill and barriers',damageReceived:'Effective HP lost (includes friendly damage); barriers separate',damagePrevented:'Effective HP/barrier capacity protected by observed skill reduction; excludes ordinary defence and barrier absorption',shieldProvidedAbsorbed:'Actual barrier consumption attributed FIFO to real granted capacity',controlSeconds:'Actual active hostile timed control target-seconds, union per source/target; teams union across sources',aidTargets:'Distinct allies with actual effective healing/absorbed shield/reduction/redirect/cleanse or attributable active benefit',aidUptimeSeconds:'Actual attributed speed/guard buff target-seconds, union per source/target',aliveSeconds:'Alive simulation time, not wall-clock'}};
+}
+
+function takeDamage(s,v,dmg,type='physical',source=null){
  if(v.statBlock)dmg=Math.max(0,Math.round(dmg*(1-(type==='magic'?v.statBlock.mdr:v.statBlock.pdr))));
- if(v.id===28&&dmg>0&&v.leaf?.kind==='guard'&&v.leaf.age>=LEAF_RULES.guardReady&&!v.leafBlocked){v.leafBlocked=true;teamStats(s,v).leafBlocks++;leafFx(s,'block',v.leaf.x,v.leaf.y);evt(s,{kind:'shield',x:v.x,y:v.y,text:'折叶格挡'});return 0;}
+ if(v.breezeBuff?.guard>0){const before=dmg;dmg=Math.round(dmg*(1-WIND_SUPPORT_RULES.guardReduction));matchPrevent(s,matchTimerSource(s,v,"guard"),v,before,dmg)}
+ if(v.id===28&&dmg>0&&v.leaf?.kind==='guard'&&v.leaf.age>=LEAF_RULES.guardReady&&!v.leafBlocked){v.leafBlocked=true;matchPrevent(s,v,v,dmg,0);teamStats(s,v).leafBlocks++;leafFx(s,'block',v.leaf.x,v.leaf.y);evt(s,{kind:'shield',x:v.x,y:v.y,text:'折叶格挡'});return 0;}
 
  if(v.id===29&&dmg>0){
   const base=dmg,armor=(v.armorStacks||0)*BARK_RULES.armorPerStack;
   const active=Math.max(v.silkArmor>0?BARK_RULES.silkReduction:0,v.barkGuard>0?BARK_RULES.guardReduction:0);
-  dmg=Math.max(1,Math.round(dmg*(1-armor)*(1-active)));teamStats(s,v).barkMitigated+=Math.max(0,base-dmg);
+  dmg=Math.max(1,Math.round(dmg*(1-armor)*(1-active)));matchPrevent(s,v,v,base,dmg);teamStats(s,v).barkMitigated+=Math.max(0,base-dmg);
  }
- const helperAbsorbed=Math.min(v.supportShield||0,dmg);v.supportShield=Math.max(0,(v.supportShield||0)-helperAbsorbed);dmg-=helperAbsorbed;if(v.team===0)teamStats(s,v).supportAbsorbed+=helperAbsorbed;
- const absorbed=Math.min(v.shield,dmg);v.shield-=absorbed;
- const actual=Math.min(v.hp,Math.max(0,dmg-absorbed));v.hp-=actual;if(actual>0&&v.statBlock?.energy==='rage'){const second=Math.floor(s.time);if(v.rageSecond!==second){v.rageSecond=second;v.rageTaken=0}const gain=Math.min(18-(v.rageTaken||0),10,2+18*actual/v.maxhp);if(gain>0){v.rageTaken=(v.rageTaken||0)+gain;addEnergy(v,gain)}}
+ const helperAbsorbed=Math.min(v.supportShield||0,dmg);matchShieldAbsorb(s,v,"support",v.supportShield||0,helperAbsorbed);v.supportShield=Math.max(0,(v.supportShield||0)-helperAbsorbed);dmg-=helperAbsorbed;if(v.team===0)teamStats(s,v).supportAbsorbed+=helperAbsorbed;
+ const absorbed=Math.min(v.shield,dmg);matchShieldAbsorb(s,v,"plain",v.shield,absorbed);v.shield-=absorbed;
+ const actual=Math.min(v.hp,Math.max(0,dmg-absorbed));v.hp-=actual;matchHP(s,source,v,actual,v.hp<=0);if(actual>0&&v.statBlock?.energy==='rage'){const second=Math.floor(s.time);if(v.rageSecond!==second){v.rageSecond=second;v.rageTaken=0}const gain=Math.min(18-(v.rageTaken||0),10,2+18*actual/v.maxhp);if(gain>0){v.rageTaken=(v.rageTaken||0)+gain;addEnergy(v,gain)}}
  if(v.id===29&&actual>0&&v.hp>0){
   v.armorHits=(v.armorHits||0)+1;
   if(v.armorHits>=BARK_RULES.armorHits&&(v.armorStacks||0)<BARK_RULES.maxArmor){
@@ -133,12 +179,12 @@ function damage(s,u,v,amount,skill=false,reach=null){
  const type=melee?'physical':'magic';
  const a=tribeOf(u.id),b=tribeOf(v.id),counter=[4,2,0,1,3];let affinity=1;
  if(u.statBlock&&u.team!==v.team){if(u.ordinary||v.ordinary)affinity=counter[a]===b?1.12:counter[b]===a?.92:1;else if(a===2&&b===0)affinity=1.12;}
- const dmg=Math.round(amount*affinity*(v.statBlock?1:v.role==='tank'?.86:1));
+ const rawDamage=amount*affinity*(v.statBlock?1:v.role==='tank'?.86:1),domain=damageDomainMultiplier(u,v),dmg=Math.round(rawDamage*domain);
  // Nearby tank absorbs part of damage instead of letting support units take full hits.
  let guard=null,split=0;
  if(v.role!=='tank')guard=nearest(v,s.units.filter(t=>t.team===v.team&&t.role==='tank'&&t.id!==29&&alive(t)&&dist(t,v)<=210));
- if(guard){split=Math.max(1,Math.round(dmg*(guard.eliteSpecies?.34:guard.ordinary?.30:.38)));const protect=takeDamage(s,guard,split,type);if(guard.team===0)s.stats.guarded+=protect;evt(s,{kind:'shield',x:guard.x,y:guard.y,text:'分担 '+split});}
- const actual=takeDamage(s,v,dmg-split,type);
+ if(guard){split=Math.max(1,Math.round(dmg*(guard.eliteSpecies?.34:guard.ordinary?.30:.38)));const protect=takeDamage(s,guard,domain===1&&damageDomainMultiplier(u,guard)===1?split:Math.round(rawDamage*(guard.eliteSpecies?.34:guard.ordinary?.30:.38)*damageDomainMultiplier(u,guard)),type,u);matchRedirect(s,guard,v,protect);if(guard.team===0)s.stats.guarded+=protect;evt(s,{kind:'shield',x:guard.x,y:guard.y,text:'分担 '+split});}
+ const actual=takeDamage(s,v,dmg-split,type,u);
  if(actual>0)basicRecovery(u,skill);
  if(u.id===27&&(!s.preview||!s.previewStarted))flowerEffect(s,{kind:'fruit',source:u.key,target:v.key,x:u.x,y:u.y,tx:v.x,ty:v.y});
  if(alive(v)&&melee&&(v.role==='mage'||v.role==='heal'))v.remoteThreat={key:u.key,left:1.15};
@@ -150,13 +196,13 @@ function damage(s,u,v,amount,skill=false,reach=null){
   const d=dist(u,v)||1;forceGround(v,v.x+(v.x-u.x)/d*16,v.y+(v.y-u.y)/d*16)
  }
  // Fire-rock mages apply a light recurring scorch; forest healers have restorative affinity.
- if(u.team===1&&u.role==='mage'&&alive(v)&&actual>0){v.burn={ticks:2,timer:1};evt(s,{kind:'burn',x:v.x,y:v.y,text:'灼烧'})}
+ if(u.team===1&&u.role==='mage'&&alive(v)&&actual>0){v.burn={ticks:2,timer:1,domain};matchBook(s).burns.set(v.key,u.key);evt(s,{kind:'burn',x:v.x,y:v.y,text:'灼烧'})}
  if(skill&&u.id===25&&u.team===0&&alive(v)&&!u.mageAct){
-   v.root=ccDuration(s,v,'root',2.25*(skillModifiers(u.id,u.statBlock).bindControl||1));v.rootTotal=v.root;v.moving=false;s.stats.vineRoots++;evt(s,{kind:'vine',x:u.x,y:u.y,tx:v.x,ty:v.y,text:'藤蔓缠绕'});log(s,'卷叶法师用藤蔓缠住 '+v.name);
+   v.root=ccDuration(s,v,'root',2.25*(skillModifiers(u.id,u.statBlock).bindControl||1));v.rootTotal=v.root;matchTimer(s,u,v,"root",v.root,true);v.moving=false;s.stats.vineRoots++;evt(s,{kind:'vine',x:u.x,y:u.y,tx:v.x,ty:v.y,text:'藤蔓缠绕'});log(s,'卷叶法师用藤蔓缠住 '+v.name);
  }else if(skill)log(s,u.name+'施展技能！');
  return true;
 }
-function heal(s,u,v,amt,skill=false){const h=Math.min(v.maxhp-v.hp,Math.round(amt*(u.team===0?1.10:1)));if(h<=0)return false;v.hp+=h;v.healGlow=1;if(u.id===27){u.flowerLook={key:v.key,until:s.time+3};const teammates=s.units.filter(w=>w.team===u.team&&alive(w));if(skill){flowerEffect(s,{kind:'shake',target:u.key,x:u.x,y:u.y,lower:true});for(const ally of teammates)flowerEffect(s,{kind:'bloom',target:ally.key,x:ally.x,y:ally.y});}else{flowerEffect(s,{kind:'shake',target:u.key,x:u.x,y:u.y});for(const ally of teammates)flowerEffect(s,{kind:'pollen',target:ally.key,x:ally.x,y:ally.y});}}u.anim={name:'cast',left:.65,total:.65};if(u.team===0){s.stats.healed+=h;if(!u.moving)s.stats.stationaryHeals++}evt(s,{kind:'heal',x:u.x,y:u.y,tx:v.x,ty:v.y,target:v.key,text:'+'+h});if(skill)log(s,u.name+'治疗了 '+v.name);return true}
+function heal(s,u,v,amt,skill=false){const h=Math.min(v.maxhp-v.hp,Math.round(amt*(u.team===0?1.10:1)));if(h<=0)return false;v.hp+=h;matchHeal(s,u,v,h);v.healGlow=1;if(u.id===27){u.flowerLook={key:v.key,until:s.time+3};const teammates=s.units.filter(w=>w.team===u.team&&alive(w));if(skill){flowerEffect(s,{kind:'shake',target:u.key,x:u.x,y:u.y,lower:true});for(const ally of teammates)flowerEffect(s,{kind:'bloom',target:ally.key,x:ally.x,y:ally.y});}else{flowerEffect(s,{kind:'shake',target:u.key,x:u.x,y:u.y});for(const ally of teammates)flowerEffect(s,{kind:'pollen',target:ally.key,x:ally.x,y:ally.y});}}u.anim={name:'cast',left:.65,total:.65};if(u.team===0){s.stats.healed+=h;if(!u.moving)s.stats.stationaryHeals++}evt(s,{kind:'heal',x:u.x,y:u.y,tx:v.x,ty:v.y,target:v.key,text:'+'+h});if(skill)log(s,u.name+'治疗了 '+v.name);return true}
 function deploymentCheck(s,key,pos,team=0){
  if(s.phase!=='deploy')return {ok:false,reason:'布阵已结束'};
  const u=s.units.find(v=>v.key===key&&v.team===team&&alive(v));if(!u)return {ok:false,reason:'只能布置己方成员'};
@@ -188,7 +234,7 @@ function resetFormation(s,team=0){
 }
 function start(s){
  if(s.phase!=='deploy'||s.units.some(u=>!deploymentCheck(s,u.key,u,u.team).ok))return false;
- s.phase='run';s.units.forEach(u=>{u.cd=0;u.skillReady=0;u.remoteAnchor={x:u.x,y:u.y};u.microNext=.95+(u.id%5)*.14;u.microTarget=null;u.microCount=0;u.retreating=false;u.intercepting=false;u.pendingHit=null;u.safeTarget=null;u.order=null;if(u.id===32)assassinInit(u);if(u.id===28)leafInit(u);if(u.id===30){u.supportAct=null;u.guardReady=0;u.cleanseReady=0;u.flowerReady=0;}if(u.id===29){u.barkAct=null;u.silkCd=0;u.guardCd=0;u.rollCd=0;u.armorStacks=0;u.armorHits=0;u.barkGuard=0;u.silkArmor=0;u.barkGrow=0;}if(u.id===25){u.mageAct=null;u.mageVineCd=0;u.mageBurstCd=2.5;u.mageTreeCd=4.0;u.mageSeedReturn=0;u.mageTreeUsed=false}if(u.id===26){u.rootAct=null;u.chargeCd=0;u.sweepCd=0;u.slamCd=0;u.forestPower=0;u.didSlam=false}});s.log=[];log(s,'自动战斗开始');return true
+ matchTelemetry.delete(s);matchBook(s);s.phase='run';s.units.forEach(u=>{if(u.id===47)breezeInit(u);u.cd=0;u.skillReady=0;u.remoteAnchor={x:u.x,y:u.y};u.microNext=.95+(u.id%5)*.14;u.microTarget=null;u.microCount=0;u.retreating=false;u.intercepting=false;u.pendingHit=null;u.safeTarget=null;u.order=null;if(u.id===32)assassinInit(u);if(u.id===28)leafInit(u);if(u.id===30){u.supportAct=null;u.guardReady=0;u.cleanseReady=0;u.flowerReady=0;}if(u.id===29){u.barkAct=null;u.silkCd=0;u.guardCd=0;u.rollCd=0;u.armorStacks=0;u.armorHits=0;u.barkGuard=0;u.silkArmor=0;u.barkGrow=0;}if(u.id===25){u.mageAct=null;u.mageVineCd=0;u.mageBurstCd=2.5;u.mageTreeCd=4.0;u.mageSeedReturn=0;u.mageTreeUsed=false}if(u.id===26){u.rootAct=null;u.chargeCd=0;u.sweepCd=0;u.slamCd=0;u.forestPower=0;u.didSlam=false}});s.log=[];log(s,'自动战斗开始');return true
 }
 function spendSkill(s,u,target=u){u.skillReady=u.eliteSpecies?eliteCooldown[u.ordinaryKind]:u.ordinary?ordinaryCooldown[u.ordinaryKind]:SKILLS[u.role].cooldown;s.fx.push({role:u.role,team:u.team,id:u.id,name:u.name,source:u.key,target:target.key,x:u.x,y:u.y,tx:target.x,ty:target.y,age:0});if(s.fx.length>10)s.fx.shift();{const stats=teamStats(s,u);stats.autoSkills++;stats.skillsByRole[u.role]++}}
 function rootSkillFx(s,u,v,name,fx=true){teamStats(s,u).autoSkills++;teamStats(s,u).skillsByRole.fighter++;if(fx&&v){s.fx.push({role:'fighter',team:u.team,id:u.id,name,source:u.key,target:v.key,x:u.x,y:u.y,tx:v.x,ty:v.y,age:0});if(s.fx.length>10)s.fx.shift()}log(s,u.name+' · '+name)}
@@ -222,7 +268,7 @@ function advanceUltimate(s,realDt){
   const center={x:clamp(u.x+side*67,BOUND.x0,BOUND.x1),y:clamp(u.y+5,BOUND.y0,BOUND.y1)};
   s.cracks.push({...center,age:0,seed:Math.floor(s.realTime*1000)+26});teamStats(s,u).rootSlams++;rootSkillFx(s,u,null,'巨木震地',false);
   const victims=s.units.filter(v=>v.team!==u.team&&alive(v)&&dist(center,v)<=ROOT_RULES.slamRadius);
-  for(const v of victims){rootHit(s,u,v,u.atk*1.85,ROOT_RULES.slamRadius+85);if(alive(v)){v.stun=Math.max(v.stun||0,ccDuration(s,v,'stun',.7*(skillModifiers(u.id,u.statBlock).stunControl||1)));evt(s,{kind:'move',x:v.x,y:v.y,text:'眩晕'})}}
+  for(const v of victims){rootHit(s,u,v,u.atk*1.85,ROOT_RULES.slamRadius+85);if(alive(v)){const stun=ccDuration(s,v,'stun',.7*(skillModifiers(u.id,u.statBlock).stunControl||1));v.stun=Math.max(v.stun||0,stun);matchTimer(s,u,v,'stun',stun);evt(s,{kind:'move',x:v.x,y:v.y,text:'眩晕'})}}
  }
  if(z.age>=ROOT_RULES.slamWindup+.42){s.ultimate=null;u.rootAct=null;u.cd=.5;s.timeScale=1}
 }
@@ -234,14 +280,14 @@ function resolveRoot(s,u,dt,near,enemies){
   if(a.kind==='charge'){
    if(a.age<.37&&v&&alive(v)){const d=dist(u,v);if(d>66)move(u,v.x+(u.x-v.x)/(d||1)*54,v.y+(u.y-v.y)/(d||1)*54,dt,2.25)}
    else u.moving=false;
-   if(a.age>=.43&&!a.hit1){a.hit1=true;if(rootHit(s,u,v,u.atk*1.22,102)){teamStats(s,u).rootCharges++;rootSkillFx(s,u,v,'树根突进');if(alive(v)){v.stun=Math.max(v.stun||0,ccDuration(s,v,'stun',.38*(skillModifiers(u.id,u.statBlock).stunControl||1)));v.air=.35;}}}
+   if(a.age>=.43&&!a.hit1){a.hit1=true;if(rootHit(s,u,v,u.atk*1.22,102)){teamStats(s,u).rootCharges++;rootSkillFx(s,u,v,'树根突进');if(alive(v)){const stun=ccDuration(s,v,'stun',.38*(skillModifiers(u.id,u.statBlock).stunControl||1));v.stun=Math.max(v.stun||0,stun);matchTimer(s,u,v,'stun',stun);v.air=.35;}}}
   }else if(a.kind==='sweep'){
    if(a.age>=.30&&!a.hit1){a.hit1=true;teamStats(s,u).rootSweeps++;rootSkillFx(s,u,v||u,'横扫落叶');for(const w of enemies.filter(w=>dist(u,w)<=132))rootHit(s,u,w,u.atk*1.1,132);}
   }else if(a.kind==='double'){
    if(a.age>=.22&&!a.hit1){a.hit1=true;if(rootHit(s,u,v,u.atk*.63,u.range+12))teamStats(s,u).rootDoubleHits++}
    if(a.age>=.57&&!a.hit2){a.hit2=true;if(rootHit(s,u,v,u.atk*.78,u.range+22))teamStats(s,u).rootDoubleHits++}
   }
-  if(a.age>=a.total){u.rootAct=null;u.cd=a.kind==='double'?.26/(u.statBlock?.attackSpeed||1):.26;u.anim=null}
+  if(a.age>=a.total){u.rootAct=null;u.cd=a.kind==='double'?.26/basicAttackSpeed(u):.26;u.anim=null}
   return;
  }
  if(u.stun>0)return;
@@ -299,7 +345,7 @@ function advanceSilk(s,dt){
   forceGround(v,link.x0+(link.x1-link.x0)*q,link.y0+(link.y1-link.y0)*q);
   // End of silk: only targeting preference remains, no movement debuff.
   if(p>=1){
-   v.taunt={key:u.key,left:ccDuration(s,v,'taunt',BARK_RULES.tauntDuration)};
+   v.taunt={key:u.key,left:ccDuration(s,v,'taunt',BARK_RULES.tauntDuration)};matchTimer(s,u,v,'taunt',v.taunt.left,true);
    if(v.pendingHit&&v.pendingHit.target!==u.key){v.pendingHit=null;v.cd=Math.min(.20,v.cd||0)}
    v.safeTarget=null;return false
   }
@@ -320,7 +366,7 @@ function resolveBark(s,u,dt,near,enemies,allies){
       const d=dist(u,w)||1;forceGround(w,w.x+(w.x-u.x)/d*58,w.y+(w.y-u.y)/d*58);}
     }}
   }
-  if(a.age>=a.total){u.barkAct=null;u.anim=null;u.cd=a.kind==='bash'?.24/(u.statBlock?.attackSpeed||1):.24}
+  if(a.age>=a.total){u.barkAct=null;u.anim=null;u.cd=a.kind==='bash'?.24/basicAttackSpeed(u):.24}
   return
  }
  if(u.stun>0)return;
@@ -405,12 +451,12 @@ function resolveTaunt(s,u,t,dt,enemies){
  }
  if(u.cd!==0){if(!melee)remoteMicroStep(s,u,dt,t);return;}
  direction(u,t.x,t.y);if(skill)spendResource(u,'generic');
- if(melee){u.pendingHit={time:.15,target:t.key,skill};u.anim={name:'attack',left:.5,total:.5};u.cd=skill?1.75:1.05/(u.statBlock?.attackSpeed||1);return}
+ if(melee){u.pendingHit={time:.15,target:t.key,skill};u.anim={name:'attack',left:.5,total:.5};u.cd=skill?1.75:1.05/basicAttackSpeed(u);return}
  const amount=u.atk*(u.role==='heal'?SKILLS.heal.basicDamageScale:skill?skillScale(u):1);
  damage(s,u,t,amount,skill);
  if(skill)spendSkill(s,u,t);
  if(skill&&u.role==='mage')for(const v of enemies.filter(v=>v!==t&&dist(v,t)<splashRadius(u)))damage(s,u,v,Math.round(u.atk*splashScale(u)),false);
- u.cd=u.role==='heal'?SKILLS.heal.basicCooldown/(u.statBlock?.attackSpeed||1):skill?1.9:1.45/(u.statBlock?.attackSpeed||1)
+ u.cd=u.role==='heal'?SKILLS.heal.basicCooldown/basicAttackSpeed(u):skill?1.9:1.45/basicAttackSpeed(u)
 }
 // 28 · telekinetic leaf. The only flight is the independent leaf object.
 const LEAF_RULES={palmTime:3.16,palmLock:1.12,palmDrop:1.44,palmImpact:1.66,palmHold:2.34,palmRecover:2.52,palmCd:.55,palmCooldown:11.2,palmRadiusX:137,palmRadiusY:84,palmPress:.84,palmDamage:1.65,basicTime:1.12,basicImpact:.58,basicCd:.55,diveTime:1.95,diveImpact:1.18,diveCd:5.6,guardTime:1.45,guardCd:8.0,guardReady:.28,range:RANGED_RANGES.telekinetic,softRange:RANGED_RANGES.telekinetic};
@@ -449,12 +495,12 @@ function palmDamage(s,u,l,p){
   const isFriend=v.team===u.team;
   // One damage event at actual contact; pressing holds bodies on the ground.
   // Existing shields/armor reduce damage normally, but no friendly immunity.
-  const actual=takeDamage(s,v,Math.round(amount*(v.statBlock?1:v.role==='tank'?.86:1)),'magic');
+  const actual=takeDamage(s,v,Math.round(amount*(v.statBlock?1:v.role==='tank'?.86:1)*damageDomainMultiplier(u,v)),'magic',u);
   if(isFriend){teamStats(s,u).palmFriendlyHits++;teamStats(s,u).palmFriendlyDamage+=actual;}
   else{teamStats(s,u).palmEnemyHits++;teamStats(s,u).palmEnemyDamage+=actual;teamStats(s,u).damage+=actual;}
   teamStats(s,u).leafHits++;
   evt(s,{kind:'palmHit',team:v.team,x:v.x,y:v.y,text:actual?'-'+actual:'护盾'});
-  if(alive(v)){v.palmPress=ccDuration(s,v,'press',R.palmPress*(skillModifiers(u.id,u.statBlock).palmControl||1));v.palmPressTotal=v.palmPress;v.air=0;v.moving=false;}
+  if(alive(v)){v.palmPress=ccDuration(s,v,'press',R.palmPress*(skillModifiers(u.id,u.statBlock).palmControl||1));v.palmPressTotal=v.palmPress;matchTimer(s,u,v,"palmPress",v.palmPress,true);v.air=0;v.moving=false;}
  }
 }
 function resolveLeaf(s,u,dt,near,enemies,allies,dodging=false){
@@ -516,7 +562,7 @@ function resolveLeaf(s,u,dt,near,enemies,allies,dodging=false){
 
   }
   if(kind!=='guard'&&kind!=='palm'&&s.frame%3===0){l.trace.push({x:l.x,y:l.y-l.z});if(l.trace.length>8)l.trace.shift()}
-  if(t>=l.total){finishLeaf(u,l);u.cd=kind==='palm'?R.palmCd:kind==='basic'?R.basicCd/(u.statBlock?.attackSpeed||1):.25;}
+  if(t>=l.total){finishLeaf(u,l);u.cd=kind==='palm'?R.palmCd:kind==='basic'?R.basicCd/basicAttackSpeed(u):.25;}
   return;
  }
  // Hover by the grounded caster, reposition naturally, never use the leaf as transport.
@@ -537,10 +583,10 @@ function resolveLeaf(s,u,dt,near,enemies,allies,dodging=false){
 
 // 30 · Flowerleaf guardian. Support effects have their own simulation-time clocks.
 const SUPPORT_RULES={guardCd:8,cleanseCd:10,ultimateCd:18,castTime:.95,impact:.72,guardDuration:2.5,glowDuration:1,petalLifetime:1.9};
-function supportShield(v,ratio){v.supportShield=Math.max(v.supportShield||0,Math.round(v.maxhp*ratio));v.supportShieldTime=SUPPORT_RULES.guardDuration;v.supportGlow=1}
-function supportHeal(s,v,ratio,glow=true){
+function supportShield(v,ratio,s,source){const before=v.supportShield||0;v.supportShield=Math.max(v.supportShield||0,Math.round(v.maxhp*ratio));matchShieldGrant(s,source,v,"support",before,v.supportShield);v.supportShieldTime=SUPPORT_RULES.guardDuration;v.supportGlow=1}
+function supportHeal(s,v,ratio,glow=true,source=null){
  const h=Math.min(v.maxhp-v.hp,Math.max(1,Math.round(v.maxhp*ratio)));
- if(h<=0)return;v.hp+=h;teamStats(s,v).healed+=h;if(glow)v.healGlow=1;
+ if(h<=0)return;v.hp+=h;matchHeal(s,source,v,h);teamStats(s,v).healed+=h;if(glow)v.healGlow=1;
  evt(s,{kind:'heal',x:v.x,y:v.y,tx:v.x,ty:v.y,target:v.key,text:'+'+h});
 }
 function supportFx(s,kind,u,v){
@@ -558,12 +604,12 @@ function resolveSupport(s,u,dt,near,enemies,allies,dodging=false){
   const a=u.supportAct;a.age+=dt;const targets=a.targets.map(k=>s.units.find(v=>v.key===k&&alive(v))).filter(Boolean);
   if(a.age>=.14&&!a.launched){a.launched=true;if(a.kind==='ultimate')supportFx(s,'petals',u);else for(const v of targets)supportFx(s,a.kind,u,v);}
   if(a.age>=R.impact&&!a.hit){a.hit=true;
-   if(a.kind==='guard'){for(const v of targets)supportShield(v,.12*(u.statBlock?u.healPower/17.9:1));if(targets.length)teamStats(s,u).supportGuards++}
-   else if(a.kind==='cleanse'){for(const v of targets){if(v.stun>0)v.stun=0;else if(v.root>0)v.root=0;else if(v.burn)v.burn=null;supportHeal(s,v,.06*(u.statBlock?u.healPower/17.9:1));teamStats(s,u).supportCleanse++}}
-   else if(a.kind==='ultimate'){teamStats(s,u).supportUltimates++;for(const v of targets){supportShield(v,.10*(u.statBlock?u.healPower/17.9:1));v.supportHots={left:4,timer:.5,ratio:.015*(u.statBlock?u.healPower/17.9:1)};v.healGlow=1}}
+   if(a.kind==='guard'){for(const v of targets)supportShield(v,.12*(u.statBlock?u.healPower/17.9:1),s,u);if(targets.length)teamStats(s,u).supportGuards++}
+   else if(a.kind==='cleanse'){for(const v of targets){if(v.stun>0||v.root>0||v.burn)matchAid(s,u,v);if(v.stun>0)v.stun=0;else if(v.root>0)v.root=0;else if(v.burn)v.burn=null;supportHeal(s,v,.06*(u.statBlock?u.healPower/17.9:1),true,u);teamStats(s,u).supportCleanse++}}
+   else if(a.kind==='ultimate'){teamStats(s,u).supportUltimates++;for(const v of targets){supportShield(v,.10*(u.statBlock?u.healPower/17.9:1),s,u);matchBook(s).hots.set(v.key,u.key);v.supportHots={left:4,timer:.5,ratio:.015*(u.statBlock?u.healPower/17.9:1)};v.healGlow=1}}
    else if(targets[0]){damage(s,u,targets[0],u.atk*.5,false);teamStats(s,u).supportPollen++}
   }
-  if(a.age>=a.total){u.supportAct=null;u.cd=a.kind==='pollen'?.37/(u.statBlock?.attackSpeed||1):.37}return;
+  if(a.age>=a.total){u.supportAct=null;u.cd=a.kind==='pollen'?.37/basicAttackSpeed(u):.37}return;
  }
  if(dodging)return;
  const team=allies.concat(u),range=team.filter(v=>dist(u,v)<=u.range),bad=v=>v.root>0||v.stun>0||!!v.burn,ratio=v=>v.hp/v.maxhp;
@@ -589,12 +635,12 @@ function ageSupport(s,dt){
  for(const v of s.units){
   v.supportGlow=Math.max(0,(v.supportGlow||0)-dt);
   v.supportShieldTime=Math.max(0,(v.supportShieldTime||0)-dt);if(v.supportShieldTime<=0)v.supportShield=0;
-  if(v.supportHots&&alive(v)){const h=v.supportHots;h.timer-=dt;if(h.timer<=0){supportHeal(s,v,h.ratio||.015,false);h.timer+=.5;if(--h.left<=0)v.supportHots=null}}
+  if(v.supportHots&&alive(v)){const h=v.supportHots;h.timer-=dt;if(h.timer<=0){supportHeal(s,v,h.ratio||.015,false,matchBook(s).hots.get(v.key));h.timer+=.5;if(--h.left<=0)v.supportHots=null}}
  }
 }
 
 function mageSound(s,name,u){s.mageSounds.push({name,source:u.key,age:0});if(s.mageSounds.length>28)s.mageSounds.shift()}
-function mageBind(s,u,v,seconds,wood){if(!alive(v))return;seconds=ccDuration(s,v,'root',seconds*(skillModifiers(u.id,u.statBlock).bindControl||1));v.root=Math.max(v.root||0,seconds);v.rootTotal=Math.max(v.rootTotal||0,seconds);v.moving=false;v.mageRoot={left:v.root,total:v.root,wood,source:u.key};teamStats(s,u).vineRoots++}
+function mageBind(s,u,v,seconds,wood){if(!alive(v))return;seconds=ccDuration(s,v,'root',seconds*(skillModifiers(u.id,u.statBlock).bindControl||1));v.root=Math.max(v.root||0,seconds);matchTimer(s,u,v,"root",seconds);v.rootTotal=Math.max(v.rootTotal||0,seconds);v.moving=false;v.mageRoot={left:v.root,total:v.root,wood,source:u.key};teamStats(s,u).vineRoots++}
 function mageTarget(u,enemies,radius){return enemies.filter(v=>dist(u,v)<=u.range).sort((a,b)=>enemies.filter(v=>dist(v,b)<=radius).length-enemies.filter(v=>dist(v,a)<=radius).length||dist(u,a)-dist(u,b))[0]}
 function beginMage(s,u,kind,v){direction(u,v.x,v.y);let total=MAGE_RULES[kind+'Time'],impact=MAGE_RULES[kind+'Impact'];
  const a={kind,age:0,total,impact,target:v.key,tx:v.x,ty:v.y,face:v.x<u.x?'left':'right',hit:false,cues:[]};u.mageAct=a;u.moving=false;u.anim=null;u.microTarget=null;
@@ -626,7 +672,7 @@ function resolveMage(s,u,dt,near,enemies,dodging){
    }
    u.anim=null
   }
-  if(a.age>=a.total){u.mageAct=null;u.cd=a.kind==='basic'?.28/(u.statBlock?.attackSpeed||1):.40}return;
+  if(a.age>=a.total){u.mageAct=null;u.cd=a.kind==='basic'?.28/basicAttackSpeed(u):.40}return;
  }
  if(u.stun>0||dodging){if(!dodging)u.moving=false;return}
  // Taunted ranged caster may only choose the taunting enemy.
@@ -646,10 +692,10 @@ function resolveOrdinarySupport(s,u,dt,near,allies){
  const needy=allies.filter(v=>v.hp/v.maxhp<.85).sort((a,b)=>a.hp/a.maxhp-b.hp/b.maxhp)[0];
  if(needy&&u.skillReady<=0&&canSpend(u,'generic')){
   if(dist(u,needy)>u.range){approachRemote(u,needy,dt);return}
-  if(u.cd===0&&spendResource(u,'generic')){direction(u,needy.x,needy.y);const amt=Math.round((u.eliteSpecies?11:9)+(u.healPower||u.atk)*(u.eliteSpecies?.55:.48));needy.shield=Math.min(u.eliteSpecies?38:32,needy.shield+amt);u.anim={name:'cast',left:.65,total:.65};spendSkill(s,u,needy);evt(s,{kind:'shield',x:needy.x,y:needy.y,text:'护盾 +'+amt});u.cd=1.65;return}
+  if(u.cd===0&&spendResource(u,'generic')){direction(u,needy.x,needy.y);const amt=Math.round((u.eliteSpecies?11:9)+(u.healPower||u.atk)*(u.eliteSpecies?.55:.48));const before=needy.shield;needy.shield=Math.min(u.eliteSpecies?38:32,needy.shield+amt);matchShieldGrant(s,u,needy,"plain",before,needy.shield);u.anim={name:'cast',left:.65,total:.65};spendSkill(s,u,needy);evt(s,{kind:'shield',x:needy.x,y:needy.y,text:'护盾 +'+amt});u.cd=1.65;return}
  }
  if(dist(u,near)>u.range){approachRemote(u,near,dt);return}
- if(u.cd===0){direction(u,near.x,near.y);damage(s,u,near,u.atk*.75,false);u.cd=1.45/(u.statBlock?.attackSpeed||1)}else remoteMicroStep(s,u,dt,near)
+ if(u.cd===0){direction(u,near.x,near.y);damage(s,u,near,u.atk*.75,false);u.cd=1.45/basicAttackSpeed(u)}else remoteMicroStep(s,u,dt,near)
 }
 // Wavecurl #32 — fragile Spirit-powered water assassin. All movement follows
 // the same realm navigation and collision path as other units. No invulnerability.
@@ -770,12 +816,12 @@ function assassinResolveAct(s,u,dt,enemies){
  if(a.phase==='windup'){
   if(a.phaseAge+1e-8<R[a.kind+'Windup'])return;
   if(a.kind==='basic'){
-   if(target)assassinHit(s,u,a,target,R.basicDamage,R.basicReach);u.assassinAct=null;u.cd=R.basicCd/(u.statBlock?.attackSpeed||1);return;
+   if(target)assassinHit(s,u,a,target,R.basicDamage,R.basicReach);u.assassinAct=null;u.cd=R.basicCd/basicAttackSpeed(u);return;
   }
   if(a.kind==='tail'){
    const hit=target&&assassinHit(s,u,a,target,R.tailDamage,R.tailReach);
    if(hit&&alive(target)){
-    const duration=ccDuration(s,target,'root',R.tailRoot*(a.skillScale?.tailControl||1));target.root=Math.max(target.root||0,duration);target.rootTotal=Math.max(target.rootTotal||0,target.root);target.moving=false;
+    const duration=ccDuration(s,target,'root',R.tailRoot*(a.skillScale?.tailControl||1));target.root=Math.max(target.root||0,duration);matchTimer(s,u,target,"root",duration);target.rootTotal=Math.max(target.rootTotal||0,target.root);target.moving=false;
     a.holdFor=duration;a.phase='hold';a.phaseAge=0;teamStats(s,u).assassinTailLocks++;
     assassinFx(s,u,'tail-tether','tail',target,{duration:duration+R.tailReturn,control:duration});
     assassinLog(s,u,'tail','control',target,{duration});
@@ -851,12 +897,88 @@ function resolveAssassin(s,u,dt,near,enemies,allies){
  }
 }
 
+// #47 permanently airborne support-control. NAV position remains grounded
+// for targeting/formation; domain affects damage only, never control or healing.
+const WIND_SUPPORT_RULES=Object.freeze({basicDamage:.45,basicCd:1.45,tailwindCd:8,tailwindCost:18,tailwindDuration:3,speedBoost:.12,tailwindTargets:2,gustCd:10,gustCost:22,gustDamage:.75,gustRange:300,gustTargets:2,pushDistance:85,pushDuration:.35,gustVisualDuration:2,slow:.20,slowDuration:5,guardCd:11,guardCost:24,guardDuration:3,guardReduction:.18,fieldCd:18,fieldCost:60,fieldDuration:5,fieldRadius:175,fieldDamage:.15,fieldTicks:5,fieldPushDistance:30,fieldPushDuration:.35,controlWindup:.65});
+const BREEZE_KEYS=['tailwind','gust','guard','field'];
+function breezeInit(u){u.breezeAct=null;u.breezeCds={tailwind:0,gust:0,guard:0,field:4};u.breezeBuff={speed:0,slow:0,guard:0};}
+function breezeLog(s,u,kind,event,v=null,extra={}){s.breezeLog||(s.breezeLog=[]);s.breezeLog.push({time:s.time,source:u.key,kind,event,target:v?.key||null,...extra});if(s.breezeLog.length>400)s.breezeLog.shift()}
+function breezeFx(s,u,kind,v,total,extra={}){s.breezeEffects||(s.breezeEffects=[]);const e={kind,source:u.key,target:v?.key||null,x:u.x,y:u.y,tx:v?.x??u.x,ty:v?.y??u.y,age:0,total,...extra};s.breezeEffects.push(e);return e}
+function breezeBuff(v,k,duration,s=null,source=null){v.breezeBuff||(v.breezeBuff={speed:0,slow:0,guard:0});v.breezeBuff[k]=Math.max(v.breezeBuff[k]||0,duration);if(s&&source)matchTimer(s,source,v,k,duration)}
+function breezeBegin(s,u,kind,targets=[],point=null){
+ const R=WIND_SUPPORT_RULES;if(!alive(u)||u.breezeAct||u.stun>0||u.palmPress>0)return false;
+ if(kind!=='basic'){if(!BREEZE_KEYS.includes(kind)||(u.breezeCds?.[kind]||0)>0||u.taunt?.left>0||!canSpend(u,kind))return false;spendResource(u,kind);u.breezeCds[kind]=R[kind+'Cd'];const stat=teamStats(s,u);stat.autoSkills++;stat.skillsByRole.support=(stat.skillsByRole.support||0)+1;}
+ const t=targets[0],p=point||t||u;direction(u,p.x,p.y);u.moving=false;u.breezeAct={kind,phase:'windup',age:0,total:kind==='gust'||kind==='field'?1.1:.65,impact:kind==='gust'||kind==='field'?R.controlWindup:.35,target:t?.key||null,targets:targets.map(v=>v.key),x:u.x,y:u.y,tx:p.x,ty:p.y,applied:false};
+ u.anim={name:'cast',left:u.breezeAct.total,total:u.breezeAct.total};breezeLog(s,u,kind,'cast',t,{targets:u.breezeAct.targets,energy:u.energy});return true
+}
+function breezeSlow(s,u,v,duration,fieldOnly=false){const mult=skillModifiers(u.id,u.statBlock).windControl||1,raw=ccDuration(s,v,'breeze-slow',duration*mult),sec=fieldOnly?Math.min(duration,raw):raw;if(!fieldOnly)breezeBuff(v,'slow',sec,s,u);breezeLog(s,u,'slow','control',v,{duration:sec,sourceSkill:fieldOnly?'field':'gust'});return fieldOnly?{duration:sec,factor:clamp(raw/(duration*mult),0,1)}:sec}
+function breezeHit(s,u,v,kind,mult,area){if(!alive(v)||v.team===u.team)return false;const prev=v.hp,ok=damage(s,u,v,u.atk*mult,area);if(ok)breezeLog(s,u,kind,'hit',v,{damage:prev-v.hp,domain:damageDomainMultiplier(u,v)});return ok}
+function breezeRelease(s,u,a){breezeLog(s,u,a.kind,'release',s.units.find(v=>v.key===a.target));if(a.kind==='gust'||a.kind==='field')u.breezeVisualRecovery={kind:a.kind,target:a.target,tx:a.tx,ty:a.ty,age:0,total:a.kind==='gust'?WIND_SUPPORT_RULES.gustVisualDuration:WIND_SUPPORT_RULES.fieldDuration};
+ const R=WIND_SUPPORT_RULES,targets=a.targets.map(k=>s.units.find(v=>v.key===k&&alive(v))).filter(Boolean);
+ if(a.kind==='basic'){if(targets[0]&&dist(u,targets[0])<=u.range)breezeHit(s,u,targets[0],'basic',R.basicDamage,false);return}
+ if(a.kind==='tailwind'){for(const v of targets.filter(v=>v.team===u.team&&dist(u,v)<=u.range).slice(0,R.tailwindTargets)){breezeBuff(v,'speed',R.tailwindDuration,s,u);breezeFx(s,u,'tailwind',v,R.tailwindDuration);breezeLog(s,u,a.kind,'buff',v,{duration:R.tailwindDuration})}return}
+ if(a.kind==='guard'){const v=targets[0];if(v&&v.team===u.team&&dist(u,v)<=u.range){breezeBuff(v,'guard',R.guardDuration,s,u);breezeFx(s,u,'guard',v,R.guardDuration);breezeLog(s,u,a.kind,'buff',v,{duration:R.guardDuration})}return}
+ if(a.kind==='gust'){const axis=Math.atan2(a.ty-u.y,a.tx-u.x),inCone=v=>Math.cos(Math.atan2(v.y-u.y,v.x-u.x)-axis)>=Math.cos(Math.PI*55/180);for(const v of targets.filter(v=>v.team!==u.team&&!v.airborne&&dist(u,v)<=R.gustRange&&inCone(v)).slice(0,R.gustTargets)){const x=v.x,y=v.y;const d=dist(u,v)||1;if(!breezeHit(s,u,v,a.kind,R.gustDamage,true))continue;let sec=0;if(alive(v)){sec=breezeSlow(s,u,v,R.slowDuration);const push=Math.min(R.pushDistance,R.pushDistance*sec/(R.slowDuration*(skillModifiers(u.id,u.statBlock).windControl||1)));v.breezePush={source:u.key,x,y,dx:(v.x-u.x)/d*push,dy:(v.y-u.y)/d*push,age:0,total:R.pushDuration};v._forestPath=null;}breezeFx(s,u,'gust',v,R.gustVisualDuration,{tx:x,ty:y,toX:v.breezePush?x+v.breezePush.dx:x,toY:v.breezePush?y+v.breezePush.dy:y})}return}
+ if(a.kind==='field'){const d=Math.hypot(a.tx-u.x,a.ty-u.y)||1,travel=Math.min(170,d);breezeFx(s,u,'field',null,R.fieldDuration,{x:u.x,y:u.y,tx:u.x,ty:u.y,dx:(a.tx-u.x)/d*travel,dy:(a.ty-u.y)/d*travel,radius:R.fieldRadius,nextTick:0,ticks:0,seen:[],pushSeen:[],slowFactors:{},slowUntil:{}});return}
+}
+function breezeResolveAct(s,u,dt){
+ const a=u.breezeAct;if(!a)return;u.moving=false;if(u.stun>0||u.palmPress>0||(u.taunt?.left>0&&a.kind!=='basic')){breezeLog(s,u,a.kind,'interrupted');u.breezeAct=null;u.cd=.25;return}
+ a.age+=dt;if(!a.applied&&a.age>=a.impact){a.applied=true;a.phase='release';breezeRelease(s,u,a)}if(a.applied&&a.age>a.impact+.24)a.phase='recover';
+ if(a.age>=a.total){breezeLog(s,u,a.kind,'end');u.breezeAct=null;u.cd=a.kind==='basic'?WIND_SUPPORT_RULES.basicCd/basicAttackSpeed(u):.28}
+}
+function ageBreeze(s,dt){
+ const R=WIND_SUPPORT_RULES;
+ for(const v of s.units){if(v.breezeVisualRecovery){v.breezeVisualRecovery.age+=dt;if(v.breezeVisualRecovery.age>=v.breezeVisualRecovery.total)v.breezeVisualRecovery=null;}if(v.breezeBuff)for(const k of ['speed','slow','fieldSlow','guard'])v.breezeBuff[k]=Math.max(0,(v.breezeBuff[k]||0)-dt);const a=v.breezePush;if(!a)continue;if(!alive(v)){v.breezePush=null;continue}const prev=a.age;a.age=Math.min(a.total,a.age+dt);const f=(a.age-prev)/a.total,moved=forceGround(v,v.x+a.dx*f,v.y+a.dy*f);v._forestPath=null;v.moving=false;if(a.age>=a.total||moved<.01){const caster=s.units.find(u=>u.key===a.source);if(caster)breezeLog(s,caster,a.kind||'gust','push',v,{distance:Math.hypot(v.x-a.x,v.y-a.y),from:{x:a.x,y:a.y},to:{x:v.x,y:v.y}});v.breezePush=null;}}
+ for(const e of s.breezeEffects||[]){e.age+=dt;if(e.kind!=='field')continue;const u=s.units.find(v=>v.key===e.source&&alive(v));if(!u){e.age=e.total;continue}
+ const t=Math.min(1,e.age/e.total);e.tx=e.x+e.dx*t;e.ty=e.y+e.dy*t;
+ const inside=s.units.filter(v=>alive(v)&&dist(v,{x:e.tx,y:e.ty})<=e.radius);
+ for(const v of inside){if(v.team===u.team)breezeBuff(v,'speed',.2,s,u);else{if(!e.seen.includes(v.key)){e.seen.push(v.key);const base=Math.max(.05,e.total-e.age),effect=breezeSlow(s,u,v,base,true);e.slowFactors[v.key]=effect.factor;e.slowUntil[v.key]=e.age+effect.duration;}const left=Math.min(e.total,e.slowUntil[v.key]||0)-e.age;if(left>0)breezeBuff(v,'fieldSlow',Math.min(.05,left),s,u);}}
+ while(e.ticks<R.fieldTicks&&e.age+1e-6>=e.nextTick){e.ticks++;e.nextTick+=1;for(const v of inside)if(v.team!==u.team){
+  const hit=breezeHit(s,u,v,'field',R.fieldDamage,true);
+  // One small initial pressure displacement per ground enemy and cast.
+  // Use the resistance/DR already applied to this field's slow; never apply
+  // a second control multiplier or displace friends/airborne targets.
+  if(hit&&alive(v)&&!v.airborne&&v.domain!=='air'&&!e.pushSeen.includes(v.key)){
+   e.pushSeen.push(v.key);
+   if(!v.breezePush){const dist0=dist(u,v)||1,amount=R.fieldPushDistance*(e.slowFactors[v.key]??0);if(amount>0){v.breezePush={source:u.key,kind:'field',x:v.x,y:v.y,dx:(v.x-u.x)/dist0*amount,dy:(v.y-u.y)/dist0*amount,age:0,total:R.fieldPushDuration};v._forestPath=null;}}
+  }
+ }}
+ }
+ s.breezeEffects=(s.breezeEffects||[]).filter(e=>e.age<e.total)
+}
+function resolveBreeze(s,u,dt,near,enemies,allies){
+ const R=WIND_SUPPORT_RULES;if(!u.breezeCds)breezeInit(u);for(const k of BREEZE_KEYS)u.breezeCds[k]=Math.max(0,u.breezeCds[k]-dt);
+ if(u.breezeAct){breezeResolveAct(s,u,dt);return}if(u.stun>0||u.palmPress>0)return;
+ const forced=u.taunt?.left>0&&enemies.find(v=>v.key===u.taunt.key);
+ if(forced){if(dist(u,forced)>u.range)approachRemote(u,forced,dt);else if(!u.cd)breezeBegin(s,u,'basic',[forced]);return}
+ const inRange=allies.filter(v=>dist(u,v)<=u.range),ratio=v=>v.hp/v.maxhp,
+ threats=enemies.filter(v=>!v.airborne&&dist(u,v)<=R.gustRange&&allies.concat(u).some(a=>['support','heal','mage'].includes(a.role)&&dist(v,a)<180)).sort((a,b)=>dist(u,a)-dist(u,b));
+ if(!u.cd){
+  if(!u.breezeCds.guard){const target=inRange.filter(v=>ratio(v)<.85&&!(v.breezeBuff?.guard>0)).sort((a,b)=>ratio(a)-ratio(b))[0]||(!inRange.length&&ratio(u)<.5?u:null);if(target&&breezeBegin(s,u,'guard',[target]))return}
+  if(!u.breezeCds.gust&&threats.length&&breezeBegin(s,u,'gust',threats.slice(0,R.gustTargets)))return;
+  if(!u.breezeCds.field){const points=enemies.filter(v=>dist(u,v)<=R.fieldRadius+170).sort((a,b)=>enemies.filter(v=>dist(v,b)<=R.fieldRadius).length-enemies.filter(v=>dist(v,a)<=R.fieldRadius).length);if(points.length&&breezeBegin(s,u,'field',[],points[0]))return}
+  if(!u.breezeCds.tailwind){const targets=inRange.filter(v=>!(v.breezeBuff?.speed>0)).sort((a,b)=>a.spd-b.spd||a.key.localeCompare(b.key)).slice(0,R.tailwindTargets);if(targets.length&&breezeBegin(s,u,'tailwind',targets))return}
+  if(dist(u,near)<=u.range&&breezeBegin(s,u,'basic',[near]))return;
+ }
+ if(dist(u,near)>u.range*.82)approachRemote(u,near,dt);else remoteMicroStep(s,u,dt,near)
+}
+function breezePreviewCreate(kind,profile={quality:3,level:1},region='forest'){
+ if(!BREEZE_KEYS.includes(kind)&&kind!=='basic')throw Error('unknown Breeze skill');
+ region=regionFor(region);const nav=navForRegion(region),s=create(20261226,defaultParty,{region}),d=defs.find(v=>v.id===47),u=unit(d,0,0,profile,region),used=[];
+ const place=(v,x,y)=>{const p=nav.closest({x,y},null,used);if(!p)throw Error('preview position');Object.assign(v,p);used.push(p);return v};
+ place(u,340,1070);const q={quality:0,level:profile.level||1},allies=[place(unit(defs.find(v=>v.id===27),0,1,q,region),240,965),place(unit(defs.find(v=>v.id===29),0,2,q,region),250,1210)],enemies=[place(unit(defs.find(v=>v.id===(region==='water'?60:55)),1,0,q,region),455,1040),place(unit(defs.find(v=>v.id===(region==='water'?61:56)),1,1,q,region),470,1160),place(unit(defs.find(v=>v.id===(region==='water'?62:57)),1,2,q,region),560,1050)];
+ s.units=[u,...allies,...enemies];s.phase='run';s.preview=true;s.previewId=47;s.previewKind=kind;s.previewActor=u;s.previewAllies=allies;s.previewEnemies=enemies;s.breezeEffects=[];s.breezeLog=[];breezeInit(u);u.breezeCds.field=0;u.energy=u.statBlock.resourceMax;allies[0].hp=Math.round(allies[0].maxhp*.4);return s
+}
+function breezePreviewStart(s){if(!s?.preview||s.previewId!==47||s.previewStarted)return false;const u=s.previewActor,k=s.previewKind,a=s.previewAllies,e=s.previewEnemies;s.previewStarted=breezeBegin(s,u,k,k==='guard'?[a[0]]:k==='tailwind'?a:k==='gust'?e.slice(0,2):k==='basic'?[e[0]]:[],k==='field'?e[0]:null);return !!s.previewStarted}
+function breezePreviewDomainHit(s,source,target,amount){if(!s?.preview||s.previewId!==47||!s.units.includes(source)||!s.units.includes(target)||source.team===target.team)return null;const hp=target.hp;damage(s,source,target,amount,true,1000);return hp-target.hp}
+function breezePreviewStep(s,dt){if(!s?.preview||s.previewId!==47||!s.previewStarted)return false;dt=clamp(dt,0,.05);matchTick(s,dt);s.time+=dt;ageBreeze(s,dt);if(s.previewActor.breezeAct)breezeResolveAct(s,s.previewActor,dt);return !!s.previewActor.breezeAct||s.breezeEffects.length>0}
 function resolve(s,u,dt){
  const enemies=s.units.filter(v=>v.team!==u.team&&alive(v)),allies=s.units.filter(v=>v.team===u.team&&alive(v)&&v!==u);if(!enemies.length)return;
- const near=nearest(u,enemies),da=dist(u,near);u.moving=false;
+ const near=nearest(u,enemies),da=dist(u,near);u.moving=false;if(u.breezePush)return;
  if(u.cd>0)u.cd=Math.max(0,u.cd-dt);u.skillReady=Math.max(0,(u.skillReady||0)-dt);
  if(u.anim){u.anim.left-=dt;if(u.anim.left<=0)u.anim=null}
  if(u.id===32){resolveAssassin(s,u,dt,near,enemies,allies);return}
+ if(u.id===47){resolveBreeze(s,u,dt,near,enemies,allies);return}
  if(u.palmPress>0&&!(u.id===28&&u.leaf?.kind==='palm')){u.moving=false;return}
  if(u.id===26){resolveRoot(s,u,dt,near,enemies);return}
  if(u.id===29){resolveBark(s,u,dt,near,enemies,allies);return}
@@ -882,14 +1004,14 @@ function resolve(s,u,dt){
   if(inRange&&u.cd===0){
    skill=u.skillReady<=0&&inRange.hp/inRange.maxhp<=SKILLS.heal.woundedBelow;
    const greater=skill&&canSpend(u,'greater'),normal=canSpend(u,'heal');
-   if(greater||normal){skill=greater;const cost=skill?'greater':'heal';if(u.ordinary)direction(u,inRange.x,inRange.y);if(heal(s,u,inRange,(u.healPower||u.atk)*(skill?(u.eliteSpecies?1.92:u.ordinary?1.75:2.1):1),skill)){spendResource(u,cost);u.cd=skill?2.2:1.23;if(skill)spendSkill(s,u,inRange);}}else if(da<=u.range){direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/(u.statBlock?.attackSpeed||1);}
+   if(greater||normal){skill=greater;const cost=skill?'greater':'heal';if(u.ordinary)direction(u,inRange.x,inRange.y);if(heal(s,u,inRange,(u.healPower||u.atk)*(skill?(u.eliteSpecies?1.92:u.ordinary?1.75:2.1):1),skill)){spendResource(u,cost);u.cd=skill?2.2:1.23;if(skill)spendSkill(s,u,inRange);}}else if(da<=u.range){direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/basicAttackSpeed(u);}
    return;
   }
   if(inRange){remoteMicroStep(s,u,dt,inRange);return;}
   const needy=wounded[0];if(needy&&dist(u,needy)>u.range){approachRemote(u,needy,dt);return}
   // No wounded ally: ordinary ranged attack, without chasing if already reachable.
   if(!wounded.length&&u.cd===0&&da<=u.range){
-   direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/(u.statBlock?.attackSpeed||1);
+   direction(u,near.x,near.y);damage(s,u,near,u.atk*SKILLS.heal.basicDamageScale,false);u.cd=SKILLS.heal.basicCooldown/basicAttackSpeed(u);
    log(s,u.name+' 普通法术攻击 '+near.name);
   }else if(!wounded.length&&da>u.range)approachRemote(u,near,dt);else if(!wounded.length)remoteMicroStep(s,u,dt,near);
   return;
@@ -906,7 +1028,7 @@ function resolve(s,u,dt){
   const protect=danger?.a||nearest(u,squishy);
   if(danger){target=danger.e;if(!u.intercepting){u.intercepting=true;if(u.team===0){s.stats.intercepts++;log(s,u.name+' 拦截并保护 '+danger.a.name)}evt(s,{kind:'shield',x:u.x,y:u.y,text:'保护'})}}
   else u.intercepting=false;
-  if(skill&&u.cd===0&&danger&&protect&&dist(u,protect)<260&&dist(u,danger.e)<240&&spendResource(u,'generic')){u.shield=Math.min(u.eliteSpecies?53:u.ordinary?45:60,u.shield+(u.eliteSpecies?37:u.ordinary?32:42));protect.shield=Math.min(u.eliteSpecies?38:u.ordinary?32:44,protect.shield+(u.eliteSpecies?16:u.ordinary?14:19));spendSkill(s,u,protect);evt(s,{kind:'shield',x:u.x,y:u.y,text:'护盾'});u.cd=.95;log(s,u.name+' 保护队友');return;}skill=false;
+  if(skill&&u.cd===0&&danger&&protect&&dist(u,protect)<260&&dist(u,danger.e)<240&&spendResource(u,'generic')){const before=u.shield,other=protect.shield;u.shield=Math.min(u.eliteSpecies?53:u.ordinary?45:60,u.shield+(u.eliteSpecies?37:u.ordinary?32:42));matchShieldGrant(s,u,u,"plain",before,u.shield);protect.shield=Math.min(u.eliteSpecies?38:u.ordinary?32:44,protect.shield+(u.eliteSpecies?16:u.ordinary?14:19));matchShieldGrant(s,u,protect,"plain",other,protect.shield);spendSkill(s,u,protect);evt(s,{kind:'shield',x:u.x,y:u.y,text:'护盾'});u.cd=.95;log(s,u.name+' 保护队友');return;}skill=false;
   // Interpose toward threat, but don't chase across the field away from support.
   if(protect&&dist(u,protect)>195){let e=danger?.e||near,dd=dist(protect,e)||1;move(u,protect.x+(e.x-protect.x)/dd*115,protect.y+(e.y-protect.y)/dd*115,dt,1.14);return;}
  }
@@ -914,10 +1036,10 @@ function resolve(s,u,dt){
  if(!melee&&d>reach){approachRemote(u,target,dt);return}
  if(melee&&d>reach-8){const ux=(target.x-u.x)/(d||1),uy=(target.y-u.y)/(d||1);const stop=Math.max(42,reach*.83);move(u,target.x-ux*stop,target.y-uy*stop,dt,u.role==='fighter'?1.13:1);return}
  if(u.cd===0){u.microTarget=null;direction(u,target.x,target.y);if(skill)spendResource(u,'generic');
-  if(melee){u.pendingHit={time:.15,target:target.key,skill};u.anim={name:'attack',left:.5,total:.5};u.cd=skill?1.75:1.05/(u.statBlock?.attackSpeed||1);return;}
+  if(melee){u.pendingHit={time:.15,target:target.key,skill};u.anim={name:'attack',left:.5,total:.5};u.cd=skill?1.75:1.05/basicAttackSpeed(u);return;}
   damage(s,u,target,u.atk*(skill?skillScale(u):1),skill);if(skill)spendSkill(s,u,target);
   if(skill&&u.role==='mage')for(const v of enemies.filter(v=>v!==target&&dist(v,target)<splashRadius(u)))damage(s,u,v,Math.round(u.atk*splashScale(u)),false);
-  u.cd=skill?1.9:(u.role==='fighter'?1.05:1.45)/(u.statBlock?.attackSpeed||1);
+  u.cd=skill?1.9:(u.role==='fighter'?1.05:1.45)/basicAttackSpeed(u);
  }else if(!melee)remoteMicroStep(s,u,dt,target);
 }
 function step(s,dt){const realDt=clamp(dt,0,.1),gear=clamp(s.speed||1,.65,1.6),skillDt=realDt*gear;ageFlowers(s,skillDt);for(const u of s.units){u.healGlow=Math.max(0,(u.healGlow||0)-skillDt);if(u.retiredAge!=null)u.retiredAge+=realDt;}if(s.phase==='done')s.finishAge=(s.finishAge||0)+realDt;s.cracks=s.cracks.filter(c=>(c.age+=skillDt)<ROOT_RULES.crackLifetime);s.leafDrops=s.leafDrops.filter(c=>(c.age+=skillDt)<1.5);if(s.phase!=='run'){ageAssassinEffects(s,skillDt);s.mageEffects=(s.mageEffects||[]).filter(e=>(e.age+=skillDt)<e.total);s.mageSounds=[];s.supportEffects=s.supportEffects.filter(e=>(e.age+=skillDt)<(e.kind==='petals'?1.9:.59));for(const u of s.units)u.supportGlow=Math.max(0,(u.supportGlow||0)-skillDt);s.barkEffects=s.barkEffects.filter(e=>(e.age+=skillDt)<1.2);s.leafEffects=s.leafEffects.filter(e=>(e.age+=skillDt)<.8);s.events=s.events.filter(e=>(e.age+=skillDt)<1.15);s.fx=s.fx.filter(f=>(f.age+=skillDt)<1.7);return;}
@@ -935,18 +1057,18 @@ function step(s,dt){const realDt=clamp(dt,0,.1),gear=clamp(s.speed||1,.65,1.6),s
  }
 }
 function simulate(s,dt){
- ageAssassinEffects(s,dt);ageSupport(s,dt);
+ matchTick(s,dt);ageAssassinEffects(s,dt);ageSupport(s,dt);ageBreeze(s,dt);
  s.events=s.events.filter(e=>(e.age+=dt)<1.15);s.fx=s.fx.filter(f=>(f.age+=dt)<1.7);
  s.barkEffects=s.barkEffects.filter(e=>(e.age+=dt)<1.2);s.leafEffects=s.leafEffects.filter(e=>(e.age+=dt)<.8);
  s.mageEffects=(s.mageEffects||[]).filter(e=>(e.age+=dt)<e.total);s.mageSounds=(s.mageSounds||[]).filter(e=>(e.age+=dt)<2);s.time+=dt;s.frame++;
  // Continuous simulation, alternating traversal each frame to avoid team priority.
  const orderUnits=s.frame%2?s.units:[...s.units].reverse();
- for(const u of orderUnits)if(alive(u)){if(u.statBlock)addEnergy(u,dt*(u.statBlock.energy==='rage'?2:u.statBlock.regen));u.palmPress=Math.max(0,(u.palmPress||0)-dt);u.root=Math.max(0,(u.root||0)-dt);if(u.mageRoot){u.mageRoot.left=Math.max(0,u.mageRoot.left-dt);if(u.mageRoot.left<=0||u.root<=0)u.mageRoot=null;}u.stun=Math.max(0,(u.stun||0)-dt);u.air=Math.max(0,(u.air||0)-dt);if(u.taunt){u.taunt.left-=dt;if(u.taunt.left<=0||!s.units.some(v=>v.key===u.taunt.key&&alive(v)))u.taunt=null;}if(u.id===29){u.silkArmor=Math.max(0,(u.silkArmor||0)-dt);u.barkGuard=Math.max(0,(u.barkGuard||0)-dt);u.barkGrow=Math.max(0,(u.barkGrow||0)-dt);}if(u.burn){u.burn.timer-=dt;if(u.burn.timer<=0){const scorch=takeDamage(s,u,3,'magic');evt(s,{kind:'burn',x:u.x,y:u.y,text:'灼烧 -'+scorch});u.burn.ticks--;u.burn.timer=1;if(u.burn.ticks<=0)u.burn=null;}}if(alive(u))resolve(s,u,dt);}
+ for(const u of orderUnits)if(alive(u)){if(u.statBlock)addEnergy(u,dt*(u.statBlock.energy==='rage'?2:u.statBlock.regen));u.palmPress=Math.max(0,(u.palmPress||0)-dt);u.root=Math.max(0,(u.root||0)-dt);if(u.mageRoot){u.mageRoot.left=Math.max(0,u.mageRoot.left-dt);if(u.mageRoot.left<=0||u.root<=0)u.mageRoot=null;}u.stun=Math.max(0,(u.stun||0)-dt);u.air=Math.max(0,(u.air||0)-dt);if(u.taunt){u.taunt.left-=dt;if(u.taunt.left<=0||!s.units.some(v=>v.key===u.taunt.key&&alive(v)))u.taunt=null;}if(u.id===29){u.silkArmor=Math.max(0,(u.silkArmor||0)-dt);u.barkGuard=Math.max(0,(u.barkGuard||0)-dt);u.barkGrow=Math.max(0,(u.barkGrow||0)-dt);}if(u.burn){u.burn.timer-=dt;if(u.burn.timer<=0){const scorch=takeDamage(s,u,Math.round(3*(u.burn.domain??1)),'magic',matchBook(s).burns.get(u.key));evt(s,{kind:'burn',x:u.x,y:u.y,text:'灼烧 -'+scorch});u.burn.ticks--;u.burn.timer=1;if(u.burn.ticks<=0)u.burn=null;}}if(alive(u))resolve(s,u,dt);}
  advanceSilk(s,dt);
  // prevent overlapping sprites while preserving free movement
  const us=s.units.filter(alive);for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++){const a=us[i],b=us[j],d=dist(a,b),min=58;if(d<min&&d>0.1){const v=(min-d)/2;const x=(a.x-b.x)/d,y=(a.y-b.y)/d;if(!a.root&&!a.palmPress&&a.rootAct?.kind!=='slam'){forceGround(a,a.x+x*v*(b.root?2:1),a.y+y*v*(b.root?2:1))}if(!b.root&&!b.palmPress&&b.rootAct?.kind!=='slam'){forceGround(b,b.x-x*v*(a.root?2:1),b.y-y*v*(a.root?2:1))}}}
  const A=s.units.some(u=>u.team===0&&alive(u)),B=s.units.some(u=>u.team===1&&alive(u));
- if(!A||!B||s.time>=MAX_BATTLE_TIME){s.phase='done';s.finishAge=0;s.timeScale=1;s.ultimate=null;s.winner=!B&&A?0:!A&&B?1:2;s.units.forEach(u=>{u.moving=false;u.anim=null;u.air=0;u.root=0;u.stun=0;u.shield=0;u.burn=null;u.rootAct=null;u.barkAct=null;u.assassinAct=null;u.supportAct=null;u.supportHots=null;u.supportShield=0;u.supportGlow=0;u.palmPress=0;if(u.id===28&&u.leaf)finishLeaf(u,u.leaf);u.taunt=null});s.silkLinks=[];log(s,s.winner===0?'战斗胜利！':s.winner===1?'挑战结束':'战斗僵持，平局');return}
+ if(!A||!B||s.time>=MAX_BATTLE_TIME){s.phase='done';s.finishAge=0;s.timeScale=1;s.ultimate=null;s.winner=!B&&A?0:!A&&B?1:2;s.units.forEach(u=>{u.moving=false;u.anim=null;u.air=0;u.root=0;u.stun=0;u.shield=0;u.burn=null;u.rootAct=null;u.barkAct=null;u.assassinAct=null;u.supportAct=null;u.breezeAct=null;u.breezeBuff=null;u.breezePush=null;u.breezeVisualRecovery=null;u.supportHots=null;u.supportShield=0;u.supportGlow=0;u.palmPress=0;if(u.id===28&&u.leaf)finishLeaf(u,u.leaf);u.taunt=null});s.silkLinks=[];s.breezeEffects=[];log(s,s.winner===0?'战斗胜利！':s.winner===1?'挑战结束':'战斗僵持，平局');return}
 
 }
 // Isolated skill showcase: exact combat rules with hand-placed practice targets.
@@ -1032,5 +1154,5 @@ function resourceGauge(s,u){
  const value=s.phase==='deploy'?100:Math.round(100*clamp(1-(pair[0]||0)/Math.max(.01,pair[1]),0,1));
  return {type,value};
 }
-const api={configureUnit,skillModifiers,canSpend,spendResource,ccDuration,resourceGauge,flowerFacing,assassinPreviewCreate,assassinPreviewStart,assassinPreviewStep,assassinPreviewHit,previewCreate,previewStart,previewStep,W,H,BOUND,RANGED_RANGES,rangeFor,SKILLS,MAGE_RULES,treeRadiusFor,ROOT_RULES,BARK_RULES,LEAF_RULES,MAX_BATTLE_TIME,SUPPORT_RULES,ASSASSIN_RULES,roster:rosterDefs,defaultParty,validParty,validatePartyFormation,applyPartyFormation,replaceMember,updateJourneyEnemies,ZONES,DEPLOY_MARGIN,DEPLOY_GAP,create,start,step,deploy,deploymentCheck,resetFormation,dist,roleCN,alive};if(typeof module!=='undefined')module.exports=api;else g.Battle=api;
+const api={matchStatistics,WIND_SUPPORT_RULES,damageDomainMultiplier,breezeMoveScale,basicAttackSpeed,breezePreviewCreate,breezePreviewStart,breezePreviewStep,breezePreviewDomainHit,configureUnit,skillModifiers,canSpend,spendResource,ccDuration,resourceGauge,flowerFacing,assassinPreviewCreate,assassinPreviewStart,assassinPreviewStep,assassinPreviewHit,previewCreate,previewStart,previewStep,W,H,BOUND,RANGED_RANGES,rangeFor,SKILLS,MAGE_RULES,treeRadiusFor,ROOT_RULES,BARK_RULES,LEAF_RULES,MAX_BATTLE_TIME,SUPPORT_RULES,ASSASSIN_RULES,roster:rosterDefs,defaultParty,validParty,validatePartyFormation,applyPartyFormation,replaceMember,updateJourneyEnemies,ZONES,DEPLOY_MARGIN,DEPLOY_GAP,create,start,step,deploy,deploymentCheck,resetFormation,dist,roleCN,alive};if(typeof module!=='undefined')module.exports=api;else g.Battle=api;
 })(globalThis);

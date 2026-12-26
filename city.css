@@ -605,10 +605,10 @@ body[data-scene="night"] .eggRoomArt img{filter:brightness(.72) saturate(.92) se
  border:3px solid #fff9cf;box-shadow:0 0 4px #fffef0,0 0 8px #ffdc7d,0 0 13px #e9b449b0,inset 0 0 5px #ffe9a2,inset 0 0 9px #d3a13d80;
  background:radial-gradient(ellipse,transparent 49%,#fff4b813 68%,#ffde7b38 86%,#fffef130 94%,transparent 100%);
  transform:translate(-50%,-50%) scale(.36) rotate(var(--waveAngle,0deg));transform-origin:center;opacity:0;
- animation:formEnergyRipple 3.68s cubic-bezier(.12,.52,.36,1) var(--waveDelay,0s) infinite}
+ animation:formEnergyRipple 6s cubic-bezier(.22,.30,.55,1) var(--waveDelay,0s) infinite}
 .formEnergyWave::after{content:"";position:absolute;inset:4px;border:1.5px solid #fff3b6b8;border-radius:50% 46% 54% 50% / 46% 54% 49% 51%;box-shadow:0 0 3px #ffecaf78}
 @keyframes formEnergyRipple{
- 0%{transform:translate(-50%,-50%) scale(.34) rotate(var(--waveAngle,0deg));opacity:0}
+ 0%{transform:translate(-50%,-50%) scale(.12) rotate(var(--waveAngle,0deg));opacity:0}
  9%{opacity:.98}
  28%{opacity:.94}
  64%{opacity:.63}
@@ -1047,3 +1047,26 @@ body[data-battle-browse=city] #autoBattleStop{visibility:hidden}
 /* Royal evolution is appearance-only metadata: the original quality/tribe remains in state and aria title. */
 .roster .card.evolution-royal .qualityBadge{max-width:calc(100% - 26px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.roster .card.evolution-royal .formCardFx,.roster .card.evolution-royal .formCardFx *,.roster .card.evolution-royal .formAuraFx,.roster .card.evolution-royal .formAuraFx *,.roster .card.evolution-royal .formEnergyField,.roster .card.evolution-royal .formEnergyField *,.roster .card.evolution-royal .legendCardFx,.roster .card.evolution-royal .legendCardFx *{animation:none!important}}
+/* Royal form: only the five expanding energy waves have a visible circular edge.
+   The old fixed-size aura outlines and orbit trails are deliberately absent. */
+.roster .card.evolution-royal .formAuraRing,
+.roster .card.evolution-royal .formOrbitStar,
+.roster .card.evolution-royal .formEnergyWave::after{display:none!important}
+.roster .card.evolution-royal .formEnergyWave{
+ border-width:1.5px;
+ background:none;
+ box-shadow:0 0 4px #ffdf9c90,0 0 8px #ed9c6b70,inset 0 0 3px #ffcd8470;
+}
+@media(prefers-reduced-motion:reduce){
+ .roster .card.evolution-royal .formEnergyWave{display:none!important}
+}
+/* Diffuse royal energy: five staggered light dispersals, not drawn circle outlines.
+   Feathered radial haze fades both inward and outward; no hard edge or fixed rim. */
+.roster .card.evolution-royal .formEnergyWave{
+ border:0!important;box-shadow:none!important;
+ background:radial-gradient(ellipse at 50% 50%,
+   transparent 23%,#ffe4a900 32%,#ffd78c0b 40%,
+   #ffd78c22 51%,#ffe3a637 60%,#ffe7b92b 67%,
+   #ffc77c15 76%,#ffd6a006 86%,transparent 96%)!important;
+ filter:blur(2px);
+}

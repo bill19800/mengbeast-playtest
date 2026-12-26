@@ -1,7 +1,7 @@
 (function(g){'use strict';
 const CRACK_AT=1.38,REVEAL_AT=3.34,paths={crack:'assets/legend-egg-crack.wav?v=80-legend-sfx',crystal:'assets/legend-egg-crystal.wav?v=80-legend-sfx'},levels={crack:.60,crystal:.62};
 let audioContext=null,audioLoading=null,audioBuffers={},audioEvents=[],activeSources=new Set();
-function isMuted(){try{return localStorage.getItem('city-music-enabled')==='0'||localStorage.getItem('city-sfx-enabled')==='0'}catch{return false}}
+function isMuted(){try{return localStorage.getItem('city-sfx-enabled')==='0'}catch{return false}}
 function unlockSfx(){
  if(isMuted()||document.hidden)return;
  if(!audioContext){const AC=g.AudioContext||g.webkitAudioContext;if(!AC)return;try{audioContext=new AC()}catch{return}}
@@ -11,8 +11,8 @@ function unlockSfx(){
 function stopSfx(source){if(!source)return;try{source.stop()}catch{}}
 function stopAllSfx(){for(const source of activeSources)stopSfx(source)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllSfx()});
-document.addEventListener('click',e=>{if(e.target?.closest?.('#musicToggle')&&isMuted())stopAllSfx()});
-window.addEventListener('storage',e=>{if(['city-music-enabled','city-sfx-enabled'].includes(e.key)&&isMuted())stopAllSfx()});
+document.addEventListener('click',e=>{if(e.target?.closest?.('#gameSfxToggle')&&isMuted())stopAllSfx()});
+window.addEventListener('game-sfx-change',()=>{if(isMuted())stopAllSfx()});window.addEventListener('storage',e=>{if(['city-sfx-enabled'].includes(e.key)&&isMuted())stopAllSfx()});
 function cueSfx(key,elapsed){
  if(document.hidden||isMuted()||!audioContext||audioContext.state!=='running'||!audioBuffers[key])return null;
  // This short dry cue can never stack with a previous one.

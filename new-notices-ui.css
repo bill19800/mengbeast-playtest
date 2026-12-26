@@ -17,12 +17,12 @@
 /* Every owned portrait card shares the same visual footprint; no dummy controls. */
 .rankedOwnedRoster{grid-auto-rows:1fr;align-items:stretch}
 #drawer[data-panel=codex] .rankedOwnedRoster>.card,#drawer[data-panel=codex] .rankedOwnedRoster>.specialCreatureCard{
- position:relative;display:flex;flex-direction:column;align-self:stretch!important;justify-content:flex-start;padding:6px 5px 56px!important;min-width:0;box-sizing:border-box;
+ position:relative;display:flex;flex-direction:column;align-self:stretch!important;justify-content:flex-start;padding:54px 5px 8px!important;min-width:0;box-sizing:border-box;
 }
 .rankedOwnedRoster>.card .portrait,.rankedOwnedRoster>.specialCreatureCard>picture,.rankedOwnedRoster>.specialCreatureCard>img{
  flex:none;display:block;width:100%;height:auto;aspect-ratio:1;min-height:0;margin:0!important;
 }
-.rankedOwnedRoster>.card .cardBottom{min-height:61px;display:flex;flex-direction:column;justify-content:flex-start;margin:4px 0 0}
+.rankedOwnedRoster>.card .cardBottom{min-height:61px;display:flex;flex-direction:column;justify-content:center;margin:4px 0 0}
 .rankedOwnedRoster>.specialCreatureCard>b{margin-top:4px;min-height:30px}
 .rankedOwnedRoster>.specialCreatureCard>small:not(.petPowerBadge){min-height:27px}
 .rankedOwnedRoster>.card .petPowerBadge,.rankedOwnedRoster>.specialCreatureCard .petPowerBadge{margin:3px 0 0;width:100%;min-height:24px;display:grid;align-content:center}
@@ -35,3 +35,41 @@
 .ignoreNewPets:focus-visible{outline:2px solid #b99c51;outline-offset:-3px;border-radius:12px}
 
 .ignoreNewPets{margin-left:4px;margin-right:auto}
+
+/* Permanent evolved catalogue: preserve the complete original card footprint while centering the actual square art. */
+#drawer[data-panel=codex] .rankedOwnedRoster>.card .portrait>.petIdentityMarks{top:2px;right:2px}
+
+/* Card-wide royal energy: the creature remains anchored to its original square,
+   while the soft radial field and expanding rings are clipped only by the card. */
+.roster .card.evolution-royal:not(.petDetailCard){overflow:hidden;isolation:isolate}
+.roster .card.evolution-royal:not(.petDetailCard)>.portrait{
+ overflow:visible;isolation:isolate;
+}
+.roster .card.evolution-royal:not(.petDetailCard) .formEnergyField{
+ inset:-150% -12px;overflow:visible;border-radius:0;isolation:auto;
+ background:radial-gradient(ellipse at 50% 50%,#ffe2b877 0%,#efac774d 16%,#bc4b5128 36%,#8a2d3210 61%,transparent 88%);
+}
+.roster .card.evolution-royal:not(.petDetailCard) .formEnergyCore,
+.roster .card.evolution-royal:not(.petDetailCard) .formEnergyWave{top:50%;left:50%}
+.roster .card.evolution-royal:not(.petDetailCard) .formEnergyWave{
+ width:82%;animation-name:royalCardWideRipple;animation-duration:6s;animation-timing-function:cubic-bezier(.22,.30,.55,1);
+ border-color:#ffe8aa;box-shadow:0 0 4px #fff1c4,0 0 8px #efaf77,0 0 13px #a8333b80,inset 0 0 5px #e37d6380;
+}
+@keyframes royalCardWideRipple{
+ 0%{transform:translate(-50%,-50%) scale(.12) rotate(var(--waveAngle,0deg));opacity:0}
+ 10%{opacity:.8}
+ 28%{opacity:.68}
+ 64%{opacity:.42}
+ 88%{opacity:.28}
+ 100%{transform:translate(-50%,-50%) scale(3.55) rotate(calc(var(--waveAngle,0deg) + 19deg));opacity:0}
+}
+.roster .card.evolution-royal:not(.petDetailCard) .formAuraFx{overflow:visible}
+.roster .card.evolution-royal:not(.petDetailCard) .formAuraSweep{
+ mask-image:radial-gradient(ellipse at center,#000 23%,#000b 45%,transparent 78%);
+}
+@media(prefers-reduced-motion:reduce){
+ .roster .card.evolution-royal:not(.petDetailCard) .formEnergyWave{
+  animation:none!important;opacity:.5;
+  transform:translate(-50%,-50%) scale(calc(var(--waveStatic,.8) * 1.48)) rotate(var(--waveAngle,0deg))
+ }
+}
