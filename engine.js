@@ -2,6 +2,9 @@
 'use strict';
 const M=g.StatsLab||(typeof module!=='undefined'?require('./stats-model.js'):null);const CN=g.CreatureNames||(typeof module!=='undefined'?require('./creature-names.js'):null);
 const W=900,H=1500,BOUND={x0:72,x1:828,y0:700,y1:1368};
+const NAV=g.ForestNav||(typeof module!=='undefined'?require('./forest-nav.js'):null);
+const safeSlots=NAV?[0,1].map(team=>{const raw=NAV.formation(team),ids=[0,1,2,3,4];return NAV.remap(ids,Object.fromEntries(ids.map(i=>[i,{x:raw[i][0],y:raw[i][1]}])),team)}):null;
+function forceGround(u,x,y){if(NAV&&u._forestNav)return NAV.force(u,x,y);let a=u.x,b=u.y;u.x=clamp(x,BOUND.x0,BOUND.x1);u.y=clamp(y,BOUND.y0,BOUND.y1);return Math.hypot(u.x-a,u.y-b)}
 const FIELD_DIAGONAL=Math.hypot(BOUND.x1-BOUND.x0,BOUND.y1-BOUND.y0);
 const RANGED_RANGES=Object.freeze({mage:Math.round(FIELD_DIAGONAL*.7),heal:Math.round(FIELD_DIAGONAL*.5),telekinetic:Math.round(FIELD_DIAGONAL*.5)});
 const rangeFor=d=>d.ordinaryKind==='support'||d.id===28?RANGED_RANGES.telekinetic:RANGED_RANGES[d.role]??d.range;
@@ -53,14 +56,14 @@ function unit(d,team,i,profile=null){
  const xs=[140,140,190,274,274], ys=[830,1050,1270,945,1170];
  const ex=[760,760,626,626,760],ey=[830,1050,945,1170,1290];
  const b=configureUnit(d,team,profile),scaled=team===1&&profile?.encounter,melee=d.role==='fighter'||d.role==='tank',baseline=team===1&&b&&!profile?.encounter?configureUnit(d,team,{quality:0,level:1}):null,hp=b?(baseline?Math.round(d.hp*b.hp/baseline.hp):b.hp):d.hp,atk=b?(baseline?d.atk*(melee?b.patk/baseline.patk:b.matk/baseline.matk):(melee?b.patk:b.matk)):d.atk;
- return {...d,range:rangeFor(d),team,key:team+'-'+d.id,hp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,maxhp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,atk:scaled?atk*profile.atkScale:atk,healPower:(b?(baseline?d.atk*b.heal/baseline.heal:b.heal):d.atk)*(scaled?profile.healScale:1),spd:b?d.spd*b.movement:d.spd,statBlock:b,energy:b?b.resourceStart:0,x:team===0?xs[i]:ex[i],y:team===0?ys[i]:ey[i],face:team===0?'right':'left',cd:0,shield:0,order:null,anim:null,moving:false};
+ return {...d,range:rangeFor(d),team,key:team+'-'+d.id,hp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,maxhp:scaled?Math.max(1,Math.round(hp*profile.hpScale)):hp,atk:scaled?atk*profile.atkScale:atk,healPower:(b?(baseline?d.atk*b.heal/baseline.heal:b.heal):d.atk)*(scaled?profile.healScale:1),spd:b?d.spd*b.movement:d.spd,statBlock:b,energy:b?b.resourceStart:0,x:safeSlots?.[team]?.[i]?.x??(team===0?xs[i]:ex[i]),y:safeSlots?.[team]?.[i]?.y??(team===0?ys[i]:ey[i]),_forestNav:!!NAV,face:team===0?'right':'left',cd:0,shield:0,order:null,anim:null,moving:false};
 }
 function validParty(ids){return Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every(id=>defs.some(d=>d.id===id))}
 // Persistent party preset validation is independent of the active battle.
 function validatePartyFormation(preset,owned){if(!preset||!validParty(preset.ids)||!Array.isArray(owned)||!preset.ids.every(id=>owned.includes(id))||!preset.positions||typeof preset.positions!=='object'||Array.isArray(preset.positions))return null;
  const positions={};for(const id of preset.ids){if(!Object.prototype.hasOwnProperty.call(preset.positions,id))return null;const p=preset.positions[id];if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<42||p.x>ZONES.allyEnd-DEPLOY_MARGIN||p.y<BOUND.y0||p.y>BOUND.y1)return null;positions[id]={x:p.x,y:p.y}}
  const ps=Object.values(positions);for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(dist(ps[i],ps[j])<DEPLOY_GAP)return null;
- return {ids:preset.ids.slice(),positions}
+ const mapped=NAV?NAV.remap(preset.ids,positions,0):positions;return mapped?{ids:preset.ids.slice(),positions:mapped}:null
 }
 function applyPartyFormation(s,preset,owned){if(!s||s.phase!=='deploy')return false;const p=validatePartyFormation(preset,owned);if(!p)return false;const team=s.units.filter(u=>u.team===0);if(team.length!==5||!team.every(u=>p.ids.includes(u.id)))return false;
  // Apply simultaneously: individually moving units could collide with their old positions.
@@ -74,7 +77,9 @@ function log(s,m){s.log.unshift(m);s.log=s.log.slice(0,7)}
 function evt(s,e){s.events.push({...e,age:0});if(s.events.length>30)s.events.shift()}
 function nearest(u,list){return list.reduce((a,b)=>!a||dist(u,b)<dist(u,a)?b:a,null)}
 function direction(u,x,y){const dx=x-u.x,dy=y-u.y;if(Math.abs(dx)+Math.abs(dy)<.1)return;u.face=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up'}
-function move(u,x,y,dt,speed=1){if((u.root||0)>0||(u.palmPress||0)>0){u.moving=false;return false}const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<8)return false;direction(u,x,y);const step=Math.min(d,u.spd*dt*speed);u.walkDistance=(u.walkDistance||0)+step;u.x=clamp(u.x+dx/d*step,BOUND.x0,BOUND.x1);u.y=clamp(u.y+dy/d*step,BOUND.y0,BOUND.y1);u.moving=true;return true;}
+function move(u,x,y,dt,speed=1){if((u.root||0)>0||(u.palmPress||0)>0){u.moving=false;return false}const dx=x-u.x,dy=y-u.y,d=Math.hypot(dx,dy);if(d<8)return false;const step=Math.min(d,u.spd*dt*speed);
+ if(NAV&&u._forestNav){const a=NAV.walk(u,x,y,step);if(!a){u.moving=false;return false}direction(u,a.x,a.y);u.walkDistance=(u.walkDistance||0)+a.distance;u.moving=true;return true}
+ direction(u,x,y);u.walkDistance=(u.walkDistance||0)+step;forceGround(u,u.x+dx/d*step,u.y+dy/d*step);u.moving=true;return true;}
 function takeDamage(s,v,dmg,type='physical'){
  if(v.statBlock)dmg=Math.max(0,Math.round(dmg*(1-(type==='magic'?v.statBlock.mdr:v.statBlock.pdr))));
  if(v.id===28&&dmg>0&&v.leaf?.kind==='guard'&&v.leaf.age>=LEAF_RULES.guardReady&&!v.leafBlocked){v.leafBlocked=true;s.stats.leafBlocks++;leafFx(s,'block',v.leaf.x,v.leaf.y);evt(s,{kind:'shield',x:v.x,y:v.y,text:'折叶格挡'});return 0;}
@@ -126,7 +131,7 @@ function damage(s,u,v,amount,skill=false,reach=null){
  if(u.team===0){s.stats.damage+=actual;if(melee)s.stats.meleeHits++;if(u.role==='heal'){s.stats.healerAttacks++;s.stats.healerDamage+=actual}}else if(u.role==='heal')s.stats.enemyHealerAttacks++;
  evt(s,{kind:u.id===28||u.id===30?'strike':u.role==='mage'?'magic':u.role==='heal'?'supportMagic':'strike',team:u.team,sourceId:u.id,rootKind:u.id===26?u.rootAct?.kind:null,x:u.x,y:u.y,tx:v.x,ty:v.y,text:actual?'-'+actual:'护盾'});
  if(melee&&alive(v)&&!v.root){
-  const d=dist(u,v)||1;v.x=clamp(v.x+(v.x-u.x)/d*16,BOUND.x0,BOUND.x1);v.y=clamp(v.y+(v.y-u.y)/d*16,BOUND.y0,BOUND.y1)
+  const d=dist(u,v)||1;forceGround(v,v.x+(v.x-u.x)/d*16,v.y+(v.y-u.y)/d*16)
  }
  // Fire-rock mages apply a light recurring scorch; forest healers have restorative affinity.
  if(u.team===1&&u.role==='mage'&&alive(v)&&actual>0){v.burn={ticks:2,timer:1};evt(s,{kind:'burn',x:v.x,y:v.y,text:'灼烧'})}
@@ -143,7 +148,7 @@ function deploymentCheck(s,key,pos,team=0){
  const minX=team===0?42:ZONES.enemyStart+DEPLOY_MARGIN;
  const maxX=team===0?ZONES.allyEnd-DEPLOY_MARGIN:W-42;
  if(pos.x<minX||pos.x>maxX||pos.y<BOUND.y0||pos.y>BOUND.y1)return {ok:false,reason:'只能在己方三分之一区域布阵'};
- if(s.units.some(v=>v!==u&&v.team===team&&alive(v)&&dist(v,pos)<DEPLOY_GAP))return {ok:false,reason:'与队友太近，请留出空隙'};
+ if(NAV&&u._forestNav&&!NAV.walkable(pos))return {ok:false,reason:'Tree root / unsafe ground'};if(s.units.some(v=>v!==u&&v.team===team&&alive(v)&&dist(v,pos)<DEPLOY_GAP))return {ok:false,reason:'与队友太近，请留出空隙'};
  return {ok:true};
 }
 function deploy(s,key,pos,team=0){
@@ -248,13 +253,13 @@ function landingSlots(u,targets){
    for(let i=0;i<16;i++){const a=angle+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8;
     const p={x:clamp(u.x+Math.cos(a)*radius,BOUND.x0+3,BOUND.x1-3),y:clamp(u.y+Math.sin(a)*radius,BOUND.y0+3,BOUND.y1-3)};
     const d=dist(u,p),sep=used.length?Math.min(...used.map(w=>dist(p,w))):999;
-    if(d<77||sep<65)continue;
+    if(d<77||sep<65||(NAV&&v._forestNav&&!NAV.walkable(p)))continue;
     const score=-dist(v,p)*.015-Math.abs(d-100)*.08-Math.abs(i)*.6;
     if(score>bestScore){bestScore=score;best=p}
    }
   }
   if(!best){let a=used.length*2*Math.PI/3;best={x:clamp(u.x+Math.cos(a)*145,BOUND.x0,BOUND.x1),y:clamp(u.y+Math.sin(a)*145,BOUND.y0,BOUND.y1)}}
-  used.push(best);return best
+  if(NAV&&v._forestNav&&!NAV.walkable(best))best=NAV.closest(best)||{x:v.x,y:v.y};used.push(best);return best
  })
 }
 function castSilk(s,u,enemies){
@@ -275,7 +280,7 @@ function advanceSilk(s,dt){
   if(!u||!v||!alive(u)||!alive(v))return false;
   link.age+=dt;
   const p=clamp(link.age/link.duration,0,1),q=p*p*(3-2*p);
-  v.x=link.x0+(link.x1-link.x0)*q;v.y=link.y0+(link.y1-link.y0)*q;
+  forceGround(v,link.x0+(link.x1-link.x0)*q,link.y0+(link.y1-link.y0)*q);
   // End of silk: only targeting preference remains, no movement debuff.
   if(p>=1){
    v.taunt={key:u.key,left:ccDuration(s,v,'taunt',BARK_RULES.tauntDuration)};
@@ -293,10 +298,10 @@ function resolveBark(s,u,dt,near,enemies,allies){
   if(a.kind==='bash'&&a.age>=.30&&!a.hit){a.hit=true;if(v&&alive(v)&&damage(s,u,v,u.atk,false,u.range+13))s.stats.barkBashes++}
   if(a.kind==='roll'){
    if(a.age>.17&&a.age<.59){const p=clamp((a.age-.17)/.42,0,1),q=p*p*(3-2*p);const nx=a.startX+(a.destX-a.startX)*q,ny=a.startY+(a.destY-a.startY)*q;
-    u.walkDistance=(u.walkDistance||0)+Math.hypot(nx-u.x,ny-u.y);u.x=nx;u.y=ny;}
+    u.walkDistance=(u.walkDistance||0)+forceGround(u,nx,ny);}
    if(a.age>=.59&&!a.hit){a.hit=true;barkVisual(s,'roll',u);for(const w of enemies.filter(w=>dist(u,w)<=BARK_RULES.rollHitRadius)){
      if(damage(s,u,w,u.atk*.75,false,BARK_RULES.rollHitRadius)){s.stats.barkRollHits++;
-      const d=dist(u,w)||1;w.x=clamp(w.x+(w.x-u.x)/d*58,BOUND.x0,BOUND.x1);w.y=clamp(w.y+(w.y-u.y)/d*58,BOUND.y0,BOUND.y1);}
+      const d=dist(u,w)||1;forceGround(w,w.x+(w.x-u.x)/d*58,w.y+(w.y-u.y)/d*58);}
     }}
   }
   if(a.age>=a.total){u.barkAct=null;u.anim=null;u.cd=a.kind==='bash'?.24/(u.statBlock?.attackSpeed||1):.24}
@@ -722,7 +727,7 @@ function simulate(s,dt){
  for(const u of orderUnits)if(alive(u)){if(u.statBlock)addEnergy(u,dt*(u.statBlock.energy==='rage'?2:u.statBlock.regen));u.palmPress=Math.max(0,(u.palmPress||0)-dt);u.root=Math.max(0,(u.root||0)-dt);if(u.mageRoot){u.mageRoot.left=Math.max(0,u.mageRoot.left-dt);if(u.mageRoot.left<=0||u.root<=0)u.mageRoot=null;}u.stun=Math.max(0,(u.stun||0)-dt);u.air=Math.max(0,(u.air||0)-dt);if(u.taunt){u.taunt.left-=dt;if(u.taunt.left<=0||!s.units.some(v=>v.key===u.taunt.key&&alive(v)))u.taunt=null;}if(u.id===29){u.silkArmor=Math.max(0,(u.silkArmor||0)-dt);u.barkGuard=Math.max(0,(u.barkGuard||0)-dt);u.barkGrow=Math.max(0,(u.barkGrow||0)-dt);}if(u.burn){u.burn.timer-=dt;if(u.burn.timer<=0){const scorch=takeDamage(s,u,3,'magic');evt(s,{kind:'burn',x:u.x,y:u.y,text:'灼烧 -'+scorch});u.burn.ticks--;u.burn.timer=1;if(u.burn.ticks<=0)u.burn=null;}}if(alive(u))resolve(s,u,dt);}
  advanceSilk(s,dt);
  // prevent overlapping sprites while preserving free movement
- const us=s.units.filter(alive);for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++){const a=us[i],b=us[j],d=dist(a,b),min=58;if(d<min&&d>0.1){const v=(min-d)/2;const x=(a.x-b.x)/d,y=(a.y-b.y)/d;if(!a.root&&!a.palmPress&&a.rootAct?.kind!=='slam'){a.x=clamp(a.x+x*v*(b.root?2:1),BOUND.x0,BOUND.x1);a.y=clamp(a.y+y*v*(b.root?2:1),BOUND.y0,BOUND.y1)}if(!b.root&&!b.palmPress&&b.rootAct?.kind!=='slam'){b.x=clamp(b.x-x*v*(a.root?2:1),BOUND.x0,BOUND.x1);b.y=clamp(b.y-y*v*(a.root?2:1),BOUND.y0,BOUND.y1)}}}
+ const us=s.units.filter(alive);for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++){const a=us[i],b=us[j],d=dist(a,b),min=58;if(d<min&&d>0.1){const v=(min-d)/2;const x=(a.x-b.x)/d,y=(a.y-b.y)/d;if(!a.root&&!a.palmPress&&a.rootAct?.kind!=='slam'){forceGround(a,a.x+x*v*(b.root?2:1),a.y+y*v*(b.root?2:1))}if(!b.root&&!b.palmPress&&b.rootAct?.kind!=='slam'){forceGround(b,b.x-x*v*(a.root?2:1),b.y-y*v*(a.root?2:1))}}}
  const A=s.units.some(u=>u.team===0&&alive(u)),B=s.units.some(u=>u.team===1&&alive(u));
  if(!A||!B||s.time>=MAX_BATTLE_TIME){s.phase='done';s.finishAge=0;s.timeScale=1;s.ultimate=null;s.winner=!B&&A?0:!A&&B?1:2;s.units.forEach(u=>{u.moving=false;u.anim=null;u.air=0;u.root=0;u.stun=0;u.shield=0;u.burn=null;u.rootAct=null;u.barkAct=null;u.supportAct=null;u.supportHots=null;u.supportShield=0;u.supportGlow=0;u.palmPress=0;if(u.id===28&&u.leaf)finishLeaf(u,u.leaf);u.taunt=null});s.silkLinks=[];log(s,s.winner===0?'战斗胜利！':s.winner===1?'挑战结束':'战斗僵持，平局');return}
 
@@ -739,7 +744,7 @@ function previewCreate(id,kind){
  if(id===28){leafInit(u);u.leaf.x=u.x+30;u.leaf.y=u.y;u.leaf.z=145;if(kind==='guard')es=[foe(2,370,1190)];if(kind==='palm'){as=[ally(0,635,1245)];es.push(foe(4,695,1150))}}
  if(id===29){u.armorStacks=0;u.armorHits=0;u.x=kind==='bash'||kind==='guard'?450:kind==='silk'?295:250;es=[foe(0,kind==='bash'||kind==='guard'?530:kind==='silk'?530:500,1190)];if(kind==='silk')es.push(foe(4,640,1120),foe(2,640,1260));if(kind==='roll')es.push(foe(4,550,1250))}
  if(id===30&&kind!=='pollen'){as=[ally(0,610,1190)];if(kind==='cleanse'||kind==='ultimate')as.push(ally(1,690,1265));if(kind==='cleanse')as.forEach(v=>v.root=2.25);es=[]}
- s.units=[u,...as,...es];s.phase='run';s.time=0;s.realTime=0;s.preview=true;s.previewOffset=680;s.previewId=id;s.previewKind=kind;s.previewAge=0;s.previewActor=u;s.previewEnemies=es;s.previewAllies=as;s.previewTriggered=false;
+ s.units=[u,...as,...es];s.units.forEach(v=>v._forestNav=false);s.phase='run';s.time=0;s.realTime=0;s.preview=true;s.previewOffset=680;s.previewId=id;s.previewKind=kind;s.previewAge=0;s.previewActor=u;s.previewEnemies=es;s.previewAllies=as;s.previewTriggered=false;
  return s;
 }
 function previewStart(s){const u=s.previewActor,k=s.previewKind,v=s.previewEnemies[0]||s.previewAllies[0]||u,e=s.previewEnemies;

@@ -33,3 +33,5 @@
 .party-zone{top:26px;font-size:9px}.party-zone.rear{left:8%}.party-zone.front{left:24%}
 .party-unit{width:clamp(28px,8vw,42px);height:clamp(28px,8vw,42px)}
 .party-slot{width:23px;height:18px}
+/* Team field uses the same original ground crop y620..1450 as the real 900×1500 battlefield. */
+.party-field{background-image:linear-gradient(90deg,#cedeaf22 0 36%,#c5b6a244 36% 64%,#ad896722 64% 100%),url("assets/ancient-forest/base.png?v=84-ancient-forest");background-size:100% 100%,100% 180.7228916%;background-position:center,center 92.5373134%}
