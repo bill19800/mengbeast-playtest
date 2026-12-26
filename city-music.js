@@ -2,6 +2,7 @@
 const a=document.getElementById('cityMusic'),b=document.getElementById('musicToggle'),lang=document.getElementById('lang');if(!a||!b)return;
 const tracks={forest:document.getElementById('challengeMusic'),water:document.getElementById('challengeMusicWater')};
 const battleElement=region=>tracks[region]||null,allTracks=[a,...Object.values(tracks)].filter(Boolean);
+const mobileEntry=/iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent||"");let entryActivated=!mobileEntry||!!navigator.userActivation?.hasBeenActive;
 let inBattle=false,battleRegion=null,journeyRegion=null,activeTrack=a,resetPending=null,enabled=true;
 try{enabled=localStorage.getItem('city-music-enabled')!=='0'}catch(e){}
 const labels={en:['Music on','Music off'],zh:['音乐开启','音乐关闭'],ja:['音楽オン','音楽オフ'],ko:['음악 켜기','음악 끄기']};
@@ -28,15 +29,16 @@ function route(){
  for(const track of allTracks)if(track!==next){track.pause();track.preload='none'}
  if(next&&next===resetPending){try{next.currentTime=0}catch{}resetPending=null}
  if(!next||!enabled||document.hidden){next?.pause();paint();return}
+ if(!entryActivated&&!navigator.userActivation?.hasBeenActive){next.preload='none';paint();return}
  if(!next.paused){paint();return}
  next.preload='metadata';const promise=next.play();if(promise?.then)promise.then(paint).catch(paint);else paint()
 }
 a.loop=true;a.volume=1;a.muted=false;if(!enabled){a.autoplay=false;a.pause()}
 for(const track of Object.values(tracks))if(track){track.volume=.84;track.loop=true;track.preload='none'}
 for(const track of allTracks){track.addEventListener('playing',()=>{if(track!==activeTrack||!enabled||document.hidden)track.pause();paint()});track.addEventListener('pause',paint)}
-function unlock(e){if(e.target?.closest?.('#musicToggle'))return;if(enabled&&activeTrack?.paused)route()}
+function unlock(e){if(e.isTrusted!==false)entryActivated=true;if(e.target?.closest?.('#musicToggle'))return;if(enabled&&activeTrack?.paused)route()}
 document.addEventListener('pointerdown',unlock,{capture:true,passive:true});document.addEventListener('touchend',unlock,{capture:true,passive:true});document.addEventListener('keydown',unlock,{capture:true});
-b.addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('city-music-enabled',enabled?'1':'0')}catch(e){}route()});
+b.addEventListener('click',()=>{entryActivated=true;enabled=!enabled;try{localStorage.setItem('city-music-enabled',enabled?'1':'0')}catch(e){}route()});
 window.GameMusic={battleElement,enterJourney(region){const next=battleElement(region)?region:null;if(journeyRegion===next)return;if(!inBattle||battleRegion!==next)resetPending=battleElement(next);journeyRegion=next;route()},leaveJourney(){if(journeyRegion===null)return;journeyRegion=null;if(!inBattle)resetPending=null;route()},enterBattle(region){const next=battleElement(region)?region:null;if(journeyRegion!==next)resetPending=battleElement(next);inBattle=true;battleRegion=next;route()},retryBattle(region){if(!inBattle||(region!==undefined&&region!==battleRegion))return;route()},leaveBattle(){window.Wind47SFX?.stop();const prior=battleElement(battleRegion);if(prior)prior.volume=.84;inBattle=false;battleRegion=null;route()}};
 window.addEventListener('storage',e=>{if(e.key==='city-music-enabled'){enabled=e.newValue!=='0';route()}});
 lang.addEventListener('change',paint);document.addEventListener('visibilitychange',route);

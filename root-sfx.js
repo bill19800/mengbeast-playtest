@@ -16,5 +16,5 @@ function play(k,volume=.65){
 }
 for(const event of ['pointerdown','touchend','click','keydown'])document.addEventListener(event,unlock,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const s of active)try{s.stop()}catch{}}else unlock()});
-function stopIfMuted(){if(muted())for(const s of active)try{s.stop()}catch{}}g.addEventListener('game-sfx-change',stopIfMuted);g.addEventListener('storage',e=>{if(e.key==='city-sfx-enabled')stopIfMuted()});prepare();g.RootSFX={prepare,unlock,play};
+function stopIfMuted(){if(muted())for(const s of active)try{s.stop()}catch{}}g.addEventListener('game-sfx-change',stopIfMuted);g.addEventListener('storage',e=>{if(e.key==='city-sfx-enabled')stopIfMuted()});if(!document.getElementById('land')||!(/iPhone|iPad|iPod|Android|MicroMessenger/i.test(navigator.userAgent||'')||innerWidth<700))prepare();g.RootSFX={prepare,unlock,play};
 })(window);
